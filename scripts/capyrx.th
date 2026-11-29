@@ -1,4 +1,8 @@
-# Component list for the CapyrX
+# Component list for the Einstein Toolkit <http://einsteintoolkit.org/>
+# $Revision$
+# $Date$
+# $HeadURL$
+
 !CRL_VERSION = 1.0
 
 !DEFINE ROOT = Cactus
@@ -6,19 +10,10 @@
 !DEFINE COMPONENTLIST_TARGET = $ROOT/thornlists/
 
 
-# This thorn list
-!TARGET   = $ROOT
-!TYPE     = git
-!URL      = https://bitbucket.org/einsteintoolkit/manifest.git
-!REPO_PATH = $1
-!NAME     = manifest
-!CHECKOUT = ./manifest
-
-
 # Cactus Flesh
 !TARGET   = $ROOT
 !TYPE     = git
-!URL      = https://bitbucket.org/cactuscode/cactus
+!URL      = git@bitbucket.org:cactuscode/cactus
 !NAME     = flesh
 !CHECKOUT = .clang-format CONTRIBUTORS COPYRIGHT doc lib Makefile README.md src
 
@@ -26,17 +21,10 @@
 # Simulation Factory
 !TARGET   = $ROOT
 !TYPE     = git
-!URL      = https://bitbucket.org/simfactory/simfactory2
+!URL      = git@bitbucket.org:simfactory/simfactory2
 !REPO_PATH = $1
 !NAME     = simfactory2
 !CHECKOUT = ./simfactory
-
-
-# Example parameter files
-!TARGET   = $ROOT
-!TYPE     = git
-!URL      = https://bitbucket.org/einsteintoolkit/einsteinexamples.git
-!CHECKOUT = par
 
 
 # Various Cactus utilities
@@ -142,14 +130,6 @@ ExternalLibraries/OpenSSL
 ExternalLibraries/PAPI
 ExternalLibraries/pthreads
 ExternalLibraries/zlib
-
-
-# Thorns required for CarpetX
-!TARGET   = $ARR
-!TYPE     = git
-!URL      = https://github.com/rhaas80/$1-$2
-!REPO_PATH = ../$1-$2
-!CHECKOUT =
 ExternalLibraries/ADIOS2
 ExternalLibraries/AMReX
 ExternalLibraries/NSIMD
@@ -157,14 +137,6 @@ ExternalLibraries/openPMD
 ExternalLibraries/Silo
 ExternalLibraries/ssht
 ExternalLibraries/yaml_cpp
-
-
-# Boost library
-!TARGET   = $ARR
-!TYPE     = git                                                             
-!URL      = https://github.com/dradice/Boost.git
-!REPO_PATH = ../$2                                                          
-!CHECKOUT =
 ExternalLibraries/Boost
 
 
@@ -178,12 +150,12 @@ Numerical/AEILocalInterp
 
 
 # CarpetX thorns
-!TARGET   = $ARR
-!TYPE     = git
-!URL      = https://github.com/EinsteinToolkit/CarpetX
-!REPO_PATH = $2
-!REPO_BRANCH = bug/multipatch_bcs
-!CHECKOUT =
+!TARGET      = $ARR
+!TYPE        = git
+!URL         = git@github.com:lucass-carneiro/CarpetX
+!REPO_BRANCH = dev
+!REPO_PATH   = $2
+!CHECKOUT    =
 CarpetX/ADMBaseX
 CarpetX/Algo
 CarpetX/Arith
@@ -198,6 +170,8 @@ CarpetX/HydroBaseX
 CarpetX/Loop
 CarpetX/MovingBoxToy
 CarpetX/ODESolvers
+#CarpetX/PDESolvers
+#CarpetX/PoissonX
 CarpetX/SIMDWaveToyX
 CarpetX/SpacetimeWaveToyX
 CarpetX/StaggeredWaveToyX
@@ -217,13 +191,29 @@ CarpetX/TmunuBaseX
 CarpetX/WaveToyX
 
 
-# SpaceTimeX thorns
+# SpacetimeX thorns
 !TARGET      = $ARR
 !TYPE        = git
-!URL         = https://github.com/einsteintoolkit/spacetimex.git
+!URL         = git@github.com:lucass-carneiro/SpacetimeX
+!REPO_BRANCH = dev
 !REPO_PATH   = $2
 !CHECKOUT    =
+SpacetimeX/AHFinderDirect
+#SpacetimeX/AHFinderX
+SpacetimeX/BrillLindquist
+SpacetimeX/Cowling
+SpacetimeX/Multipole
 SpacetimeX/NewRadX
+SpacetimeX/TestNewRadX
+SpacetimeX/Punctures
+SpacetimeX/PunctureTracker
+SpacetimeX/SphericalHarmonics
+SpacetimeX/SphericalSurface
+SpacetimeX/StaticTrumpet
+SpacetimeX/TwoPuncturesX
+SpacetimeX/Weyl
+SpacetimeX/WeylScal4
+SpacetimeX/Z4c
 
 
 # CapyrX thorns
@@ -233,7 +223,6 @@ SpacetimeX/NewRadX
 CapyrX/CapyrX_GlobalDerivatives
 CapyrX/CapyrX_MultiPatch
 CapyrX/CapyrX_TestMultiPatch
+CapyrX/CapyrX_TestOuterBC
 CapyrX/CapyrX_WaveToy
 CapyrX/CapyrX_WaveToy_SecondOrder
-
-

@@ -23,6 +23,7 @@ jobs:
         exclude:
           - {accelerator: rocm, real-precision: real32}
           - {accelerator: oneapi, real-precision: real32}
+          - {accelerator: cpu, real-precision: real32} # Interpolation needs 64 bits
           - {accelerator: oneapi, mode: debug} # uses too much disk space?
           - {accelerator: rocm, mode: debug} # uses too much memory?
           - {real-precision: real32, mode: optimize}

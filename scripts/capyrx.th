@@ -199,6 +199,16 @@ CarpetX/TmunuBaseX
 CarpetX/WaveToyX
 
 
+# SpacetimeX thorns
+!TARGET      = $ARR
+!TYPE        = git
+!URL         = https://github.com/lucass-carneiro/SpacetimeX
+!REPO_BRANCH = dev
+!REPO_PATH   = $2
+!CHECKOUT    =
+SpacetimeX/NewRadX
+
+
 # CapyrX thorns
 !TARGET   = $ARR
 !TYPE     = ignore

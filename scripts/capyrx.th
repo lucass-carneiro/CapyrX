@@ -13,7 +13,7 @@
 # Cactus Flesh
 !TARGET   = $ROOT
 !TYPE     = git
-!URL      = git@bitbucket.org:cactuscode/cactus
+!URL      = https://github.com/cactuscode/cactus
 !NAME     = flesh
 !CHECKOUT = .clang-format CONTRIBUTORS COPYRIGHT doc lib Makefile README.md src
 
@@ -21,7 +21,7 @@
 # Simulation Factory
 !TARGET   = $ROOT
 !TYPE     = git
-!URL      = git@bitbucket.org:simfactory/simfactory2
+!URL      = https://github.com/simfactory/simfactory2
 !REPO_PATH = $1
 !NAME     = simfactory2
 !CHECKOUT = ./simfactory
@@ -152,7 +152,7 @@ Numerical/AEILocalInterp
 # CarpetX thorns
 !TARGET      = $ARR
 !TYPE        = git
-!URL         = git@github.com:lucass-carneiro/CarpetX
+!URL         = https://github.com/lucass-carneiro/CarpetX
 !REPO_BRANCH = dev
 !REPO_PATH   = $2
 !CHECKOUT    =
@@ -194,7 +194,7 @@ CarpetX/WaveToyX
 # SpacetimeX thorns
 !TARGET      = $ARR
 !TYPE        = git
-!URL         = git@github.com:lucass-carneiro/SpacetimeX
+!URL         = https://github.com/lucass-carneiro/SpacetimeX
 !REPO_BRANCH = dev
 !REPO_PATH   = $2
 !CHECKOUT    =

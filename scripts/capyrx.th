@@ -13,7 +13,7 @@
 # Cactus Flesh
 !TARGET   = $ROOT
 !TYPE     = git
-!URL      = https://github.com/cactuscode/cactus
+!URL      = https://bitbucket.org/cactuscode/cactus
 !NAME     = flesh
 !CHECKOUT = .clang-format CONTRIBUTORS COPYRIGHT doc lib Makefile README.md src
 
@@ -21,7 +21,7 @@
 # Simulation Factory
 !TARGET   = $ROOT
 !TYPE     = git
-!URL      = https://github.com/simfactory/simfactory2
+!URL      = https://bitbucket.org/simfactory/simfactory2
 !REPO_PATH = $1
 !NAME     = simfactory2
 !CHECKOUT = ./simfactory

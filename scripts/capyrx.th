@@ -199,31 +199,6 @@ CarpetX/TmunuBaseX
 CarpetX/WaveToyX
 
 
-# SpacetimeX thorns
-!TARGET      = $ARR
-!TYPE        = git
-!URL         = https://github.com/lucass-carneiro/SpacetimeX
-!REPO_BRANCH = dev
-!REPO_PATH   = $2
-!CHECKOUT    =
-SpacetimeX/AHFinderDirect
-#SpacetimeX/AHFinderX
-SpacetimeX/BrillLindquist
-SpacetimeX/Cowling
-SpacetimeX/Multipole
-SpacetimeX/NewRadX
-SpacetimeX/TestNewRadX
-SpacetimeX/Punctures
-SpacetimeX/PunctureTracker
-SpacetimeX/SphericalHarmonics
-SpacetimeX/SphericalSurface
-SpacetimeX/StaticTrumpet
-SpacetimeX/TwoPuncturesX
-SpacetimeX/Weyl
-SpacetimeX/WeylScal4
-SpacetimeX/Z4c
-
-
 # CapyrX thorns
 !TARGET   = $ARR
 !TYPE     = ignore

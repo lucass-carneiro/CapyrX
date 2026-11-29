@@ -137,6 +137,14 @@ ExternalLibraries/openPMD
 ExternalLibraries/Silo
 ExternalLibraries/ssht
 ExternalLibraries/yaml_cpp
+
+
+# Boost library
+!TARGET   = $ARR
+!TYPE     = git
+!URL      = https://github.com/dradice/Boost.git
+!REPO_PATH = ../$2
+!CHECKOUT =
 ExternalLibraries/Boost
 
 

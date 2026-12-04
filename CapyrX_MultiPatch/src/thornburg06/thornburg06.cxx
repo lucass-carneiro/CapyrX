@@ -1,6 +1,7 @@
 #include "thornburg06.hxx"
 
 #include <cmath>
+#include <limits>
 #include <random>
 
 namespace CapyrX::MultiPatch::Thornburg06 {
@@ -77,6 +78,7 @@ get_owner_patch(const PatchParams &par, const svec_t &global_coords)
 CCTK_HOST CCTK_DEVICE auto global2local(const PatchParams &par,
                                         const svec_t &global_coords)
     -> std_tuple<int, svec_t> {
+  using std::atan;
   using std::pow;
   using std::sqrt;
 
@@ -94,43 +96,43 @@ CCTK_HOST CCTK_DEVICE auto global2local(const PatchParams &par,
   switch (patch) {
 
   case PatchPiece::plus_x:
-    local_coords(0) = z / x;
-    local_coords(1) = y / x;
+    local_coords(0) = (4 * atan(z / x)) / M_PI;
+    local_coords(1) = (4 * atan(y / x)) / M_PI;
     local_coords(2) =
         (r0 + r1 - 2 * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2))) / (r0 - r1);
     break;
 
   case PatchPiece::plus_y:
-    local_coords(0) = z / y;
-    local_coords(1) = -(x / y);
+    local_coords(0) = (4 * atan(z / y)) / M_PI;
+    local_coords(1) = (-4 * atan(x / y)) / M_PI;
     local_coords(2) =
         (r0 + r1 - 2 * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2))) / (r0 - r1);
     break;
 
   case PatchPiece::minus_x:
-    local_coords(0) = -(z / x);
-    local_coords(1) = y / x;
+    local_coords(0) = (-4 * atan(z / x)) / M_PI;
+    local_coords(1) = (4 * atan(y / x)) / M_PI;
     local_coords(2) =
         (r0 + r1 - 2 * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2))) / (r0 - r1);
     break;
 
   case PatchPiece::minus_y:
-    local_coords(0) = -(z / y);
-    local_coords(1) = -(x / y);
+    local_coords(0) = (-4 * atan(z / y)) / M_PI;
+    local_coords(1) = (-4 * atan(x / y)) / M_PI;
     local_coords(2) =
         (r0 + r1 - 2 * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2))) / (r0 - r1);
     break;
 
   case PatchPiece::plus_z:
-    local_coords(0) = -(x / z);
-    local_coords(1) = y / z;
+    local_coords(0) = (-4 * atan(x / z)) / M_PI;
+    local_coords(1) = (4 * atan(y / z)) / M_PI;
     local_coords(2) =
         (r0 + r1 - 2 * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2))) / (r0 - r1);
     break;
 
   case PatchPiece::minus_z:
-    local_coords(0) = -(x / z);
-    local_coords(1) = -(y / z);
+    local_coords(0) = (-4 * atan(x / z)) / M_PI;
+    local_coords(1) = (-4 * atan(y / z)) / M_PI;
     local_coords(2) =
         (r0 + r1 - 2 * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2))) / (r0 - r1);
     break;
@@ -145,15 +147,6 @@ CCTK_HOST CCTK_DEVICE auto global2local(const PatchParams &par,
     break;
   }
 
-  // Equiangular inverse (matching Llama's Thornburg04nc): the switch above
-  // returns the gnomonic coordinate g = tan(angle); convert it back to the
-  // angular grid coordinate (angle / (pi/4)).
-  {
-    constexpr CCTK_REAL four_over_pi = 1.27323954473516268615;
-    local_coords(0) = std::atan(local_coords(0)) * four_over_pi;
-    local_coords(1) = std::atan(local_coords(1)) * four_over_pi;
-  }
-
   return std_make_tuple(static_cast<int>(patch), local_coords);
 }
 
@@ -161,81 +154,91 @@ CCTK_HOST CCTK_DEVICE auto local2global(const PatchParams &par, int patch,
                                         const svec_t &local_coords) -> svec_t {
   using std::pow;
   using std::sqrt;
+  using std::tan;
 
   assert(0 <= patch && patch <= (static_cast<int>(PatchPiece::unknown) - 1));
 
   const auto r0{par.inner_boundary};
   const auto r1{par.outer_boundary};
 
-  auto a{local_coords(0)};
-  auto b{local_coords(1)};
+  const auto a{local_coords(0)};
+  const auto b{local_coords(1)};
   const auto c{local_coords(2)};
-
-  // Equiangular angular coordinates (matching Llama's Thornburg04nc): the local
-  // angular grid coordinate in [-1,1] is the physical angle in units of pi/4, so
-  // the gnomonic coordinate used by the maps below is g = tan(angle).
-  {
-    constexpr CCTK_REAL quarter_pi = 0.78539816339744830961;
-    a = std::tan(a * quarter_pi);
-    b = std::tan(b * quarter_pi);
-  }
 
   svec_t global_coords = {0.0, 0.0, 0.0};
 
   switch (static_cast<PatchPiece>(patch)) {
 
   case PatchPiece::plus_x:
-    global_coords(0) =
-        (r0 - c * r0 + r1 + c * r1) / (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(1) = (b * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(2) = (a * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+    global_coords(0) = ((1 - c) * r0 + (1 + c) * r1) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
+    global_coords(1) = (((1 - c) * r0 + (1 + c) * r1) * tan((b * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
+    global_coords(2) = (((1 - c) * r0 + (1 + c) * r1) * tan((a * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
     break;
 
   case PatchPiece::plus_y:
-    global_coords(0) = (b * ((-1 + c) * r0 - (1 + c) * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(1) =
-        (r0 - c * r0 + r1 + c * r1) / (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(2) = (a * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+    global_coords(0) =
+        -0.5 * (((1 - c) * r0 + (1 + c) * r1) * tan((b * M_PI) / 4.)) /
+        sqrt(1 + pow(tan((a * M_PI) / 4.), 2) + pow(tan((b * M_PI) / 4.), 2));
+    global_coords(1) = ((1 - c) * r0 + (1 + c) * r1) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
+    global_coords(2) = (((1 - c) * r0 + (1 + c) * r1) * tan((a * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
     break;
 
   case PatchPiece::minus_x:
     global_coords(0) =
-        ((-1 + c) * r0 - (1 + c) * r1) / (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(1) = (b * ((-1 + c) * r0 - (1 + c) * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(2) = (a * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+        -0.5 * ((1 - c) * r0 + (1 + c) * r1) /
+        sqrt(1 + pow(tan((a * M_PI) / 4.), 2) + pow(tan((b * M_PI) / 4.), 2));
+    global_coords(1) =
+        -0.5 * (((1 - c) * r0 + (1 + c) * r1) * tan((b * M_PI) / 4.)) /
+        sqrt(1 + pow(tan((a * M_PI) / 4.), 2) + pow(tan((b * M_PI) / 4.), 2));
+    global_coords(2) = (((1 - c) * r0 + (1 + c) * r1) * tan((a * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
     break;
 
   case PatchPiece::minus_y:
-    global_coords(0) = (b * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+    global_coords(0) = (((1 - c) * r0 + (1 + c) * r1) * tan((b * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
     global_coords(1) =
-        ((-1 + c) * r0 - (1 + c) * r1) / (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(2) = (a * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+        -0.5 * ((1 - c) * r0 + (1 + c) * r1) /
+        sqrt(1 + pow(tan((a * M_PI) / 4.), 2) + pow(tan((b * M_PI) / 4.), 2));
+    global_coords(2) = (((1 - c) * r0 + (1 + c) * r1) * tan((a * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
     break;
 
   case PatchPiece::plus_z:
-    global_coords(0) = (a * ((-1 + c) * r0 - (1 + c) * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(1) = (b * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(2) =
-        (r0 - c * r0 + r1 + c * r1) / (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+    global_coords(0) =
+        -0.5 * (((1 - c) * r0 + (1 + c) * r1) * tan((a * M_PI) / 4.)) /
+        sqrt(1 + pow(tan((a * M_PI) / 4.), 2) + pow(tan((b * M_PI) / 4.), 2));
+    global_coords(1) = (((1 - c) * r0 + (1 + c) * r1) * tan((b * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
+    global_coords(2) = ((1 - c) * r0 + (1 + c) * r1) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
     break;
 
   case PatchPiece::minus_z:
-    global_coords(0) = (a * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
-    global_coords(1) = (b * (r0 - c * r0 + r1 + c * r1)) /
-                       (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+    global_coords(0) = (((1 - c) * r0 + (1 + c) * r1) * tan((a * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
+    global_coords(1) = (((1 - c) * r0 + (1 + c) * r1) * tan((b * M_PI) / 4.)) /
+                       (2. * sqrt(1 + pow(tan((a * M_PI) / 4.), 2) +
+                                  pow(tan((b * M_PI) / 4.), 2)));
     global_coords(2) =
-        ((-1 + c) * r0 - (1 + c) * r1) / (2. * sqrt(1 + pow(a, 2) + pow(b, 2)));
+        -0.5 * ((1 - c) * r0 + (1 + c) * r1) /
+        sqrt(1 + pow(tan((a * M_PI) / 4.), 2) + pow(tan((b * M_PI) / 4.), 2));
     break;
 
   default:
@@ -272,33 +275,29 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
   switch (static_cast<PatchPiece>(patch)) {
 
   case PatchPiece::plus_x:
-    J(0)(0) = -(z / pow(x, 2));
+    J(0)(0) = (-4 * z) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
     J(0)(1) = 0;
-    J(0)(2) = 1 / x;
-    J(1)(0) = -(y / pow(x, 2));
-    J(1)(1) = 1 / x;
+    J(0)(2) = (4 * x) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
+    J(1)(0) = (-4 * y) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
+    J(1)(1) = (4 * x) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
     J(1)(2) = 0;
     J(2)(0) = (-2 * x) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(1) = (-2 * y) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(2) = (-2 * z) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
 
-    dJ(0)(0, 0) = (2 * z) / pow(x, 3);
+    dJ(0)(0, 0) = (8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(0, 1) = 0;
-    dJ(0)(0, 2) = -pow(x, -2);
-    dJ(0)(1, 0) = 0;
+    dJ(0)(0, 2) =
+        (-4 * (x - z) * (x + z)) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(1, 1) = 0;
     dJ(0)(1, 2) = 0;
-    dJ(0)(2, 0) = -pow(x, -2);
-    dJ(0)(2, 1) = 0;
-    dJ(0)(2, 2) = 0;
-    dJ(1)(0, 0) = (2 * y) / pow(x, 3);
-    dJ(1)(0, 1) = -pow(x, -2);
+    dJ(0)(2, 2) = (-8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
+    dJ(1)(0, 0) = (8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
+    dJ(1)(0, 1) =
+        (-4 * (x - y) * (x + y)) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(0, 2) = 0;
-    dJ(1)(1, 0) = -pow(x, -2);
-    dJ(1)(1, 1) = 0;
+    dJ(1)(1, 1) = (-8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(1, 2) = 0;
-    dJ(1)(2, 0) = 0;
-    dJ(1)(2, 1) = 0;
     dJ(1)(2, 2) = 0;
     dJ(2)(0, 0) = (-2 * (pow(y, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
@@ -306,15 +305,9 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
         (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 2) =
         (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(1, 0) =
-        (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 1) = (-2 * (pow(x, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 2) =
-        (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 0) =
-        (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 1) =
         (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(2, 2) = (-2 * (pow(x, 2) + pow(y, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
@@ -322,10 +315,10 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
 
   case PatchPiece::plus_y:
     J(0)(0) = 0;
-    J(0)(1) = -(z / pow(y, 2));
-    J(0)(2) = 1 / y;
-    J(1)(0) = -(1 / y);
-    J(1)(1) = x / pow(y, 2);
+    J(0)(1) = (-4 * z) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
+    J(0)(2) = (4 * y) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
+    J(1)(0) = (-4 * y) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
+    J(1)(1) = (4 * x) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
     J(1)(2) = 0;
     J(2)(0) = (-2 * x) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(1) = (-2 * y) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
@@ -334,20 +327,16 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
     dJ(0)(0, 0) = 0;
     dJ(0)(0, 1) = 0;
     dJ(0)(0, 2) = 0;
-    dJ(0)(1, 0) = 0;
-    dJ(0)(1, 1) = (2 * z) / pow(y, 3);
-    dJ(0)(1, 2) = -pow(y, -2);
-    dJ(0)(2, 0) = 0;
-    dJ(0)(2, 1) = -pow(y, -2);
-    dJ(0)(2, 2) = 0;
-    dJ(1)(0, 0) = 0;
-    dJ(1)(0, 1) = pow(y, -2);
+    dJ(0)(1, 1) = (8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(0)(1, 2) =
+        (-4 * (y - z) * (y + z)) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(0)(2, 2) = (-8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(1)(0, 0) = (8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
+    dJ(1)(0, 1) =
+        (-4 * (x - y) * (x + y)) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(0, 2) = 0;
-    dJ(1)(1, 0) = pow(y, -2);
-    dJ(1)(1, 1) = (-2 * x) / pow(y, 3);
+    dJ(1)(1, 1) = (-8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(1, 2) = 0;
-    dJ(1)(2, 0) = 0;
-    dJ(1)(2, 1) = 0;
     dJ(1)(2, 2) = 0;
     dJ(2)(0, 0) = (-2 * (pow(y, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
@@ -355,48 +344,38 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
         (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 2) =
         (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(1, 0) =
-        (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 1) = (-2 * (pow(x, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 2) =
-        (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 0) =
-        (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 1) =
         (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(2, 2) = (-2 * (pow(x, 2) + pow(y, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     break;
 
   case PatchPiece::minus_x:
-    J(0)(0) = z / pow(x, 2);
+    J(0)(0) = (4 * z) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
     J(0)(1) = 0;
-    J(0)(2) = -(1 / x);
-    J(1)(0) = -(y / pow(x, 2));
-    J(1)(1) = 1 / x;
+    J(0)(2) = (-4 * x) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
+    J(1)(0) = (-4 * y) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
+    J(1)(1) = (4 * x) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
     J(1)(2) = 0;
     J(2)(0) = (-2 * x) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(1) = (-2 * y) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(2) = (-2 * z) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
 
-    dJ(0)(0, 0) = (-2 * z) / pow(x, 3);
+    dJ(0)(0, 0) = (-8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(0, 1) = 0;
-    dJ(0)(0, 2) = pow(x, -2);
-    dJ(0)(1, 0) = 0;
+    dJ(0)(0, 2) =
+        (4 * (x - z) * (x + z)) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(1, 1) = 0;
     dJ(0)(1, 2) = 0;
-    dJ(0)(2, 0) = pow(x, -2);
-    dJ(0)(2, 1) = 0;
-    dJ(0)(2, 2) = 0;
-    dJ(1)(0, 0) = (2 * y) / pow(x, 3);
-    dJ(1)(0, 1) = -pow(x, -2);
+    dJ(0)(2, 2) = (8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
+    dJ(1)(0, 0) = (8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
+    dJ(1)(0, 1) =
+        (-4 * (x - y) * (x + y)) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(0, 2) = 0;
-    dJ(1)(1, 0) = -pow(x, -2);
-    dJ(1)(1, 1) = 0;
+    dJ(1)(1, 1) = (-8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(1, 2) = 0;
-    dJ(1)(2, 0) = 0;
-    dJ(1)(2, 1) = 0;
     dJ(1)(2, 2) = 0;
     dJ(2)(0, 0) = (-2 * (pow(y, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
@@ -404,15 +383,9 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
         (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 2) =
         (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(1, 0) =
-        (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 1) = (-2 * (pow(x, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 2) =
-        (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 0) =
-        (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 1) =
         (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(2, 2) = (-2 * (pow(x, 2) + pow(y, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
@@ -420,10 +393,10 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
 
   case PatchPiece::minus_y:
     J(0)(0) = 0;
-    J(0)(1) = z / pow(y, 2);
-    J(0)(2) = -(1 / y);
-    J(1)(0) = -(1 / y);
-    J(1)(1) = x / pow(y, 2);
+    J(0)(1) = (4 * z) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
+    J(0)(2) = (-4 * y) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
+    J(1)(0) = (-4 * y) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
+    J(1)(1) = (4 * x) / (M_PI * pow(x, 2) + M_PI * pow(y, 2));
     J(1)(2) = 0;
     J(2)(0) = (-2 * x) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(1) = (-2 * y) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
@@ -432,20 +405,16 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
     dJ(0)(0, 0) = 0;
     dJ(0)(0, 1) = 0;
     dJ(0)(0, 2) = 0;
-    dJ(0)(1, 0) = 0;
-    dJ(0)(1, 1) = (-2 * z) / pow(y, 3);
-    dJ(0)(1, 2) = pow(y, -2);
-    dJ(0)(2, 0) = 0;
-    dJ(0)(2, 1) = pow(y, -2);
-    dJ(0)(2, 2) = 0;
-    dJ(1)(0, 0) = 0;
-    dJ(1)(0, 1) = pow(y, -2);
+    dJ(0)(1, 1) = (-8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(0)(1, 2) =
+        (4 * (y - z) * (y + z)) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(0)(2, 2) = (8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(1)(0, 0) = (8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
+    dJ(1)(0, 1) =
+        (-4 * (x - y) * (x + y)) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(0, 2) = 0;
-    dJ(1)(1, 0) = pow(y, -2);
-    dJ(1)(1, 1) = (-2 * x) / pow(y, 3);
+    dJ(1)(1, 1) = (-8 * x * y) / (M_PI * pow(pow(x, 2) + pow(y, 2), 2));
     dJ(1)(1, 2) = 0;
-    dJ(1)(2, 0) = 0;
-    dJ(1)(2, 1) = 0;
     dJ(1)(2, 2) = 0;
     dJ(2)(0, 0) = (-2 * (pow(y, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
@@ -453,113 +422,87 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
         (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 2) =
         (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(1, 0) =
-        (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 1) = (-2 * (pow(x, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 2) =
-        (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 0) =
-        (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 1) =
         (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(2, 2) = (-2 * (pow(x, 2) + pow(y, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     break;
 
   case PatchPiece::plus_z:
-    J(0)(0) = -(1 / z);
+    J(0)(0) = (-4 * z) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
     J(0)(1) = 0;
-    J(0)(2) = x / pow(z, 2);
+    J(0)(2) = (4 * x) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
     J(1)(0) = 0;
-    J(1)(1) = 1 / z;
-    J(1)(2) = -(y / pow(z, 2));
+    J(1)(1) = (4 * z) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
+    J(1)(2) = (-4 * y) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
     J(2)(0) = (-2 * x) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(1) = (-2 * y) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(2) = (-2 * z) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
 
-    dJ(0)(0, 0) = 0;
+    dJ(0)(0, 0) = (8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(0, 1) = 0;
-    dJ(0)(0, 2) = pow(z, -2);
-    dJ(0)(1, 0) = 0;
+    dJ(0)(0, 2) =
+        (-4 * (x - z) * (x + z)) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(1, 1) = 0;
     dJ(0)(1, 2) = 0;
-    dJ(0)(2, 0) = pow(z, -2);
-    dJ(0)(2, 1) = 0;
-    dJ(0)(2, 2) = (-2 * x) / pow(z, 3);
+    dJ(0)(2, 2) = (-8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(1)(0, 0) = 0;
     dJ(1)(0, 1) = 0;
     dJ(1)(0, 2) = 0;
-    dJ(1)(1, 0) = 0;
-    dJ(1)(1, 1) = 0;
-    dJ(1)(1, 2) = -pow(z, -2);
-    dJ(1)(2, 0) = 0;
-    dJ(1)(2, 1) = -pow(z, -2);
-    dJ(1)(2, 2) = (2 * y) / pow(z, 3);
+    dJ(1)(1, 1) = (-8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(1)(1, 2) =
+        (4 * (y - z) * (y + z)) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(1)(2, 2) = (8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
     dJ(2)(0, 0) = (-2 * (pow(y, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 1) =
         (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 2) =
         (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(1, 0) =
-        (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 1) = (-2 * (pow(x, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 2) =
-        (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 0) =
-        (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 1) =
         (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(2, 2) = (-2 * (pow(x, 2) + pow(y, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     break;
 
   case PatchPiece::minus_z:
-    J(0)(0) = -(1 / z);
+    J(0)(0) = (-4 * z) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
     J(0)(1) = 0;
-    J(0)(2) = x / pow(z, 2);
+    J(0)(2) = (4 * x) / (M_PI * pow(x, 2) + M_PI * pow(z, 2));
     J(1)(0) = 0;
-    J(1)(1) = -(1 / z);
-    J(1)(2) = y / pow(z, 2);
+    J(1)(1) = (-4 * z) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
+    J(1)(2) = (4 * y) / (M_PI * pow(y, 2) + M_PI * pow(z, 2));
     J(2)(0) = (-2 * x) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(1) = (-2 * y) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
     J(2)(2) = (-2 * z) / ((r0 - r1) * sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)));
 
-    dJ(0)(0, 0) = 0;
+    dJ(0)(0, 0) = (8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(0, 1) = 0;
-    dJ(0)(0, 2) = pow(z, -2);
-    dJ(0)(1, 0) = 0;
+    dJ(0)(0, 2) =
+        (-4 * (x - z) * (x + z)) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(0)(1, 1) = 0;
     dJ(0)(1, 2) = 0;
-    dJ(0)(2, 0) = pow(z, -2);
-    dJ(0)(2, 1) = 0;
-    dJ(0)(2, 2) = (-2 * x) / pow(z, 3);
+    dJ(0)(2, 2) = (-8 * x * z) / (M_PI * pow(pow(x, 2) + pow(z, 2), 2));
     dJ(1)(0, 0) = 0;
     dJ(1)(0, 1) = 0;
     dJ(1)(0, 2) = 0;
-    dJ(1)(1, 0) = 0;
-    dJ(1)(1, 1) = 0;
-    dJ(1)(1, 2) = pow(z, -2);
-    dJ(1)(2, 0) = 0;
-    dJ(1)(2, 1) = pow(z, -2);
-    dJ(1)(2, 2) = (-2 * y) / pow(z, 3);
+    dJ(1)(1, 1) = (8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(1)(1, 2) =
+        (-4 * (y - z) * (y + z)) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
+    dJ(1)(2, 2) = (-8 * y * z) / (M_PI * pow(pow(y, 2) + pow(z, 2), 2));
     dJ(2)(0, 0) = (-2 * (pow(y, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 1) =
         (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(0, 2) =
         (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(1, 0) =
-        (2 * x * y) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 1) = (-2 * (pow(x, 2) + pow(z, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(1, 2) =
-        (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 0) =
-        (2 * x * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
-    dJ(2)(2, 1) =
         (2 * y * z) / ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
     dJ(2)(2, 2) = (-2 * (pow(x, 2) + pow(y, 2))) /
                   ((r0 - r1) * pow(pow(x, 2) + pow(y, 2) + pow(z, 2), 1.5));
@@ -573,43 +516,6 @@ thornburg06_jacs(const PatchParams &par, int patch, const svec_t &global_coords)
     assert(false);
 #endif
     break;
-  }
-
-  // Equiangular angular coordinates (matching Llama's Thornburg04nc). The J and
-  // dJ formulas above are for the gnomonic coordinate g = tan(angle); the grid
-  // coordinate is the angle itself, xi = (4/pi) atan(g) = f(g). Compose:
-  //   J_xi   = f'(g) J_g
-  //   dJ_xi  = f''(g) J_g J_g + f'(g) dJ_g
-  // on the two angular rows (0,1). The radial row (2) is unchanged.
-  {
-    constexpr CCTK_REAL four_over_pi = 1.27323954473516268615;
-    CCTK_REAL g[2];
-    switch (static_cast<PatchPiece>(patch)) {
-    case PatchPiece::plus_x:  g[0] = z / x;  g[1] = y / x;  break;
-    case PatchPiece::plus_y:  g[0] = z / y;  g[1] = -x / y; break;
-    case PatchPiece::minus_x: g[0] = -z / x; g[1] = y / x;  break;
-    case PatchPiece::minus_y: g[0] = -z / y; g[1] = -x / y; break;
-    case PatchPiece::plus_z:  g[0] = -x / z; g[1] = y / z;  break;
-    case PatchPiece::minus_z: g[0] = -x / z; g[1] = -y / z; break;
-    default:                  g[0] = 0.0;    g[1] = 0.0;    break;
-    }
-    for (int row = 0; row < 2; ++row) {
-      const CCTK_REAL gg = g[row];
-      const CCTK_REAL denom = 1.0 + gg * gg;
-      const CCTK_REAL fp = four_over_pi / denom;                          // f'(g)
-      const CCTK_REAL fpp = four_over_pi * (-2.0 * gg) / (denom * denom); // f''(g)
-      const CCTK_REAL J0 = J(row)(0), J1 = J(row)(1), J2 = J(row)(2);
-      // dJ(row) is a symmetric matrix: write only the 6 independent components.
-      dJ(row)(0, 0) = fpp * J0 * J0 + fp * dJ(row)(0, 0);
-      dJ(row)(0, 1) = fpp * J0 * J1 + fp * dJ(row)(0, 1);
-      dJ(row)(0, 2) = fpp * J0 * J2 + fp * dJ(row)(0, 2);
-      dJ(row)(1, 1) = fpp * J1 * J1 + fp * dJ(row)(1, 1);
-      dJ(row)(1, 2) = fpp * J1 * J2 + fp * dJ(row)(1, 2);
-      dJ(row)(2, 2) = fpp * J2 * J2 + fp * dJ(row)(2, 2);
-      J(row)(0) = fp * J0;
-      J(row)(1) = fp * J1;
-      J(row)(2) = fp * J2;
-    }
   }
 
   return std_make_tuple(J, dJ);
@@ -820,6 +726,110 @@ auto unit_test(std::size_t repetitions, std::size_t seed,
       CCTK_VINFO(
           "Patch owner test failed. Expected owner patch %i but got patch %i",
           static_cast<int>(PatchPiece::plus_x), static_cast<int>(owner));
+      all_pass = false;
+    }
+  }
+
+  // Check the analytic J and dJ against central differences of local2global
+  // with J.M = I and dJ(i)(j,k).M(k,m) = dJ(i)(j)/dlocal_m, where
+  // M(k,m) = dglobal_k/dlocal_m. Samples cover the overlap band, which
+  // interpatch interpolation reads.
+  {
+    using std::abs;
+    using std::max;
+    using std::pow;
+    using std::sqrt;
+
+    const CCTK_REAL eps{std::numeric_limits<CCTK_REAL>::epsilon()};
+    const CCTK_REAL h{pow(eps, CCTK_REAL{1} / 3)};
+    const CCTK_REAL tol{CCTK_REAL{1000} * pow(eps, CCTK_REAL{2} / 3)};
+
+    const auto close{[&](CCTK_REAL x, CCTK_REAL y) {
+      return abs(x - y) <= tol + tol * max(abs(x), abs(y));
+    }};
+
+    const CCTK_REAL angular_extent{
+        CCTK_REAL{1} + CCTK_REAL{2} * par.patch_overlap / par.angular_cells};
+    real_dist angular_dist{-angular_extent, angular_extent};
+    real_dist radial_dist{-1.0, 1.0};
+    std::size_t jac_checks{0};
+
+    for (int p = 0; p <= static_cast<int>(PatchPiece::unknown) - 1; ++p) {
+      for (CCTK_INT rep = 0; rep < repetitions; ++rep) {
+        const svec_t l0{angular_dist(engine), angular_dist(engine),
+                        radial_dist(engine)};
+
+        const auto base{d2local_dglobal2(par, p, l0)};
+        const auto &J0{std::get<1>(base)};
+        const auto &dJ0{std::get<2>(base)};
+
+        // The local c spans [r0, r1], so a fixed step in c is too coarse near
+        // r0 on wide shells; scale the radial step with the radius instead.
+        const auto &g0{std::get<0>(base)};
+        const CCTK_REAL radial_scale{
+            2 * sqrt(g0(0) * g0(0) + g0(1) * g0(1) + g0(2) * g0(2)) /
+            (par.outer_boundary - par.inner_boundary)};
+
+        ++jac_checks;
+
+        for (int m = 0; m < 3; ++m) {
+          // Use the represented step so the rounding of l0 +/- step cancels.
+          const CCTK_REAL step{m == 2 ? h * radial_scale : h};
+          svec_t lp{l0}, lm{l0};
+          lp(m) += step;
+          lm(m) -= step;
+          const CCTK_REAL two_h{lp(m) - lm(m)};
+
+          const auto base_p{d2local_dglobal2(par, p, lp)};
+          const auto base_m{d2local_dglobal2(par, p, lm)};
+          const auto &gp{std::get<0>(base_p)};
+          const auto &gm{std::get<0>(base_m)};
+          const auto &Jp{std::get<1>(base_p)};
+          const auto &Jm{std::get<1>(base_m)};
+
+          CCTK_REAL M[3];
+          for (int k = 0; k < 3; ++k) {
+            M[k] = (gp(k) - gm(k)) / two_h;
+          }
+
+          for (int i = 0; i < 3; ++i) {
+            CCTK_REAL jm{0};
+            for (int k = 0; k < 3; ++k) {
+              jm += J0(i)(k) * M[k];
+            }
+            const CCTK_REAL expected{i == m ? CCTK_REAL{1} : CCTK_REAL{0}};
+            if (!close(jm, expected)) {
+              CCTK_VINFO("Jacobian J.M = I check \033[1;31mFAILED\033[0m on "
+                         "patch %i, local (%.16f, %.16f, %.16f), entry "
+                         "(%i,%i): got %.16e, expected %.16e",
+                         p, l0(0), l0(1), l0(2), i, m, jm, expected);
+              all_pass = false;
+            }
+          }
+
+          for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+              const CCTK_REAL fd{(Jp(i)(j) - Jm(i)(j)) / two_h};
+              CCTK_REAL analytic{0};
+              for (int k = 0; k < 3; ++k) {
+                analytic += dJ0(i)(j, k) * M[k];
+              }
+              if (!close(fd, analytic)) {
+                CCTK_VINFO("Jacobian derivative dJ check \033[1;31mFAILED"
+                           "\033[0m on patch %i, local (%.16f, %.16f, %.16f), "
+                           "entry (%i,%i,%i): FD %.16e, analytic %.16e",
+                           p, l0(0), l0(1), l0(2), i, j, m, fd, analytic);
+                all_pass = false;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (jac_checks == 0) {
+      CCTK_VINFO("Jacobian FD check exercised no samples "
+                 "\033[1;31m(vacuous)\033[0m. Increase repetitions.");
       all_pass = false;
     }
   }

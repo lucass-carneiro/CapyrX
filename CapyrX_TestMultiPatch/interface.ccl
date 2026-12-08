@@ -14,14 +14,20 @@ CCTK_INT FUNCTION MultiPatch_GetBoundarySpecification2( \
   CCTK_INT OUT ARRAY is_interpatch_boundary)
 USES FUNCTION MultiPatch_GetBoundarySpecification2
 
-CCTK_REAL test_data TYPE=gf TAGS='dependents="error" dirichlet_values={1138.0 1138.0 1138.0}'
+CCTK_REAL test_data TYPE=gf TAGS='dependents="interp_error error" dirichlet_values={1138.0 1138.0 1138.0}'
 {
     u
 } "Test grid functions"
 
-CCTK_REAL error TYPE=gf
+# Never synced: a SYNC would overwrite the ghosts with values interpolated from
+# the donor interior, hiding the interpolation error this group measures.
+CCTK_REAL interp_error TYPE=gf
 {
   interp
+} "Interpolation error of test_data"
+
+CCTK_REAL error TYPE=gf
+{
   dfdx
   dfdy
   dfdz

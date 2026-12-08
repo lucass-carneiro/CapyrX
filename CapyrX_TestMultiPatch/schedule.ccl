@@ -1,6 +1,7 @@
 # Schedule definitions for thorn CapyrX_TestMultiPatch
 
 STORAGE: test_data
+STORAGE: interp_error
 STORAGE: error
 STORAGE: color
 STORAGE: color_pre

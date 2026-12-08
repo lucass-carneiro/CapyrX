@@ -3,9 +3,7 @@
 # Step 10 of llama_patch_system_impl.md. The thorn's always-on InterpError group
 # writes an analytic standing wave into test_data(interior) and runs ONE interpatch
 # SYNC, so test_data's interpatch ghosts hold the interpolated fill. We output
-# test_data (the raw synced field u), NOT the thorn's `interp` field: a later
-# SYNC: error in compute_deriv_error re-interpolates interp's ghosts from its
-# all-zero interior and clobbers them to 0. Run at N=16/32/64 and
+# test_data (the raw synced field u). Run at N=16/32/64 and
 # scripts/check_smooth_conv.py recomputes the exact field, then measures the order
 # separately on the cube<->wedge (R2) and wedge<->wedge (R1) seams. CarpetX's
 # interpolation_order=4 is a degree-4 (5-point) stencil, so the fill error is

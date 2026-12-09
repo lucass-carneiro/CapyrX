@@ -18,15 +18,11 @@ jobs:
     strategy:
       matrix:
         accelerator: [cpu, cuda, rocm, oneapi]
-        real-precision: [real32, real64]
+        real-precision: [real64] # CarpetX interpolation needs 64 bits
         mode: [debug, optimize]
         exclude:
-          - {accelerator: rocm, real-precision: real32}
-          - {accelerator: oneapi, real-precision: real32}
-          - {accelerator: cpu, real-precision: real32} # Interpolation needs 64 bits
           - {accelerator: oneapi, mode: debug} # uses too much disk space?
           - {accelerator: rocm, mode: debug} # uses too much memory?
-          - {real-precision: real32, mode: optimize}
     env:
       ACCELERATOR: ${{matrix.accelerator}}
       REAL_PRECISION: ${{matrix.real-precision}}

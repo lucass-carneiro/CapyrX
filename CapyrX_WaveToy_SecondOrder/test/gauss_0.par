@@ -1,5 +1,5 @@
 # Gaussian
-# With mesh refinement
+# With mesh refinement (two levels in the central cube)
 # With dissipation
 # With NewRadX boundaries
 # With overlap
@@ -36,7 +36,7 @@ Cactus::presync_mode = "presync-only"
 Cactus::cctk_show_schedule = yes
 
 CarpetX::verbose = $verbose
-CarpetX::poison_undefined_values = no # Box in box causes the poisoning mechanism to trigger falsely 
+CarpetX::poison_undefined_values = yes
 
 # Block distribution (MPI grid decomposition)
 CarpetX::blocking_factor_x = 16
@@ -84,8 +84,13 @@ CarpetX::boundary_upper_y = "neumann"
 CarpetX::boundary_upper_z = "neumann"
 
 # Mesh refinement
-CarpetX::max_num_levels = 1
+CarpetX::max_num_levels = 2
 CarpetX::regrid_every   = 0
+
+# The default linear prolongation makes the cube error about 1000 times larger
+# than without refinement; order 5 keeps the evolution order across the
+# refinement boundary and fits ghost_size = 3.
+CarpetX::prolongation_order = 5
 
 BoxInBox::num_regions  = 1
 
@@ -114,4 +119,5 @@ CarpetX::out_performance = no
 CarpetX::out_tsv_vars = "
     CapyrX_WaveToy_SecondOrder::state
     CapyrX_WaveToy_SecondOrder::energy
+    CapyrX_WaveToy_SecondOrder::error
 "

@@ -18,12 +18,9 @@ test_data's interpatch ghosts hold the interpolated fill. We read `u` (group
 `test_data`, column 12) directly and recompute the exact analytic field at each
 ghost's vertex coords here: error = |u - exact|.
 
-We deliberately do NOT read the thorn's own `interp` field. compute_interp_error
-does set interp = |u - exact| everywhere, but the LATER compute_deriv_error does
-`SYNC: error`, which re-interpolates interp's ghost zones from its all-zero
-interior (the interior error is zero because the interior holds exact samples) --
-clobbering every ghost to 0. test_data is synced exactly once and never again, so
-its ghosts keep the true interpolated values. Run the par file at N = 16/32/64
+We do not read the thorn's own `interp` field (group `interp_error`), which
+holds the same |u - exact|: recomputing the exact field here keeps the check
+independent of the thorn's error routine. Run the par file at N = 16/32/64
 (angular = radial = cube ncells, doubled each step) and this script reads the
 three `test_data` TSVs with their vertex_coords companions, buckets every
 interpatch ghost by family, and fits the order.

@@ -124,8 +124,8 @@
 #
 #  check_smooth_conv.py
 #   * It reads `test_data` (the raw synced field u) and recomputes the exact
-#     field itself -- NOT the thorn's `interp` field, whose ghost zones are
-#     clobbered to 0 by the later SYNC: error in compute_deriv_error.
+#     field itself, rather than the thorn's `interp` field, so the check does
+#     not depend on the thorn's own error routine.
 #   * It measures ONLY single-donor FACE ghosts (exactly one index axis out of
 #     the patch's interior range). Overset corner/edge ghosts (>=2 axes out)
 #     blend 2-3 donors at order 4 and are excluded, as in the owner test.

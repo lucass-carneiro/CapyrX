@@ -1,0 +1,101 @@
+# Gaussian on the Llama patch system
+# No mesh refinement
+# No dissipation
+# No NewRadX: the pulse stays far from the outer boundary
+# The pulse starts in the central cube and crosses the cube<->wedge seam at r = 1
+ActiveThorns = "
+    CapyrX_MultiPatch
+    CapyrX_WaveToy_SecondOrder
+    CarpetX
+    CoordinatesX
+    IOUtil
+    ODESolvers
+"
+
+###### Settings ######
+$itlast    = 40
+$out_every = 20
+
+$r0 = 1.0
+$rf = 4.0
+
+$cells = 20
+
+$ghosts       = 3
+$interp_order = 4
+$overlap      = 2
+
+$verbose = yes
+######################
+
+# Misc options
+Cactus::presync_mode = "presync-only"
+Cactus::cctk_show_schedule = yes
+
+CarpetX::verbose = $verbose
+CarpetX::poison_undefined_values = yes
+
+CarpetX::blocking_factor_x = 1
+CarpetX::blocking_factor_y = 1
+CarpetX::blocking_factor_z = 1
+
+CarpetX::max_num_levels = 1
+
+# Time integration
+ODESolvers::method  = "RK4"
+ODESolvers::verbose = $verbose
+CarpetX::dtfac      = 0.25
+
+# Grid
+CapyrX_MultiPatch::verbose        = $verbose
+CapyrX_MultiPatch::patch_system   = "Llama"
+CapyrX_MultiPatch::run_unit_tests = yes
+CapyrX_MultiPatch::slave_overlap  = no
+
+CapyrX_MultiPatch::inner_boundary_radius = $r0
+CapyrX_MultiPatch::outer_boundary_radius = $rf
+CapyrX_MultiPatch::angular_cells         = $cells
+CapyrX_MultiPatch::radial_cells          = $cells
+CapyrX_MultiPatch::cartesian_ncells_i    = $cells
+CapyrX_MultiPatch::cartesian_ncells_j    = $cells
+CapyrX_MultiPatch::cartesian_ncells_k    = $cells
+
+CarpetX::ghost_size              = $ghosts
+CarpetX::interpolation_order     = $interp_order
+CapyrX_MultiPatch::patch_overlap = $overlap
+
+# Dissipation and NewRadX
+CapyrX_WaveToy_SecondOrder::add_dissipation = no
+CapyrX_WaveToy_SecondOrder::use_newradx     = no
+
+# Initial data
+CapyrX_WaveToy_SecondOrder::initial_condition = "Gaussian"
+CapyrX_WaveToy_SecondOrder::amplitude         = 1.0
+CapyrX_WaveToy_SecondOrder::gaussian_width    = 1.0 / 2.0
+
+# Boundary conditions
+CarpetX::boundary_x       = "linear extrapolation"
+CarpetX::boundary_y       = "linear extrapolation"
+CarpetX::boundary_z       = "linear extrapolation"
+CarpetX::boundary_upper_x = "linear extrapolation"
+CarpetX::boundary_upper_y = "linear extrapolation"
+CarpetX::boundary_upper_z = "linear extrapolation"
+
+# Termination
+Cactus::terminate   = "iteration"
+Cactus::cctk_itlast = $itlast
+
+# Output
+IO::parfile_write = no
+IO::out_dir       = $parfile
+IO::out_every     = $out_every
+
+CarpetX::out_metadata    = no
+CarpetX::out_performance = no
+
+CarpetX::out_tsv_vars = "
+    CoordinatesX::vertex_coords
+    CapyrX_WaveToy_SecondOrder::state
+    CapyrX_WaveToy_SecondOrder::energy
+    CapyrX_WaveToy_SecondOrder::error
+"

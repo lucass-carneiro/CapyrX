@@ -1,15 +1,20 @@
-# Phase A green gate for the Llama patch system: the coordinate round-trip and
-# ownership unit tests only (CapyrX_MultiPatch::run_unit_tests, scheduled AT
-# wragh). CapyrX_TestMultiPatch is deliberately NOT activated: its test_data
-# SYNC exercises interpatch interpolation, which at patch_overlap=0 drops donors
-# in the cube corner shell (R<r<sqrt(3)R). That is Phase B (R2) territory, not
-# this gate.
+# Llama patch system: coordinate, Jacobian and ownership unit tests, plus the
+# standing-wave interpatch interpolation and derivative errors at iteration 0.
+#
+# The 1-D output lines cross the cube<->wedge seam, where donor and receiver
+# grid points do not coincide (cube dx = 0.1, wedge dr = 0.15), so interp_error
+# measures a nonzero interpolation error at the interpatch ghosts.
+#
+# Llama requires interpolation_order >= 4, ghost_size >= 3,
+# patch_overlap >= ceil(order/2) and slave_overlap = no
+# (CapyrX_MultiPatch_Check_Parameters).
 
 ActiveThorns = "
     CarpetX
     IOUtil
     CoordinatesX
     CapyrX_MultiPatch
+    CapyrX_TestMultiPatch
 "
 
 Cactus::presync_mode = "mixed-error"
@@ -45,6 +50,8 @@ CapyrX_MultiPatch::cartesian_ncells_i = 20
 CapyrX_MultiPatch::cartesian_ncells_j = 20
 CapyrX_MultiPatch::cartesian_ncells_k = 20
 
+CapyrX_TestMultiPatch::test_data = "standing wave"
+
 CarpetX::boundary_x       = "dirichlet"
 CarpetX::boundary_y       = "dirichlet"
 CarpetX::boundary_z       = "dirichlet"
@@ -60,3 +67,9 @@ CarpetX::out_performance = no
 CarpetX::out_metadata = no
 
 CarpetX::out_tsv = no
+CarpetX::out_tsv_vars = "
+  CoordinatesX::vertex_coords
+  CapyrX_TestMultiPatch::test_data
+  CapyrX_TestMultiPatch::interp_error
+  CapyrX_TestMultiPatch::error
+"

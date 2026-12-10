@@ -75,7 +75,7 @@ if (CCTK_EQUALS(initial_condition, "standing wave") || CCTK_EQUALS(initial_condi
   SCHEDULE CapyrX_WaveToy_SecondOrder_Error AT analysis
   {
     LANG: C
-    READS: CoordinatesX::vertex_coords(interior) state(interior)
-    WRITES: error(interior)
+    READS: CoordinatesX::vertex_coords(everywhere) state(everywhere)
+    WRITES: error(everywhere)
   } "Calculate error in scalar wave evolution"
 }

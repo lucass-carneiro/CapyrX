@@ -53,6 +53,9 @@ CarpetX::out_metadata = no
 CarpetX::out_tsv = no
 CarpetX::out_tsv_vars = "
   CoordinatesX::vertex_coords
+  CapyrX_TestMultiPatch::color
+  CapyrX_TestMultiPatch::color_pre
+  CapyrX_TestMultiPatch::owner
   CapyrX_TestMultiPatch::test_data
   CapyrX_TestMultiPatch::interp_error
   CapyrX_TestMultiPatch::error

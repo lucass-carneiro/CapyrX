@@ -379,15 +379,67 @@ extern "C" void CapyrX_TestMultiPatch_compute_interp_error(CCTK_ARGUMENTS) {
   }
 }
 
+// Outer-boundary ghosts hold the Dirichlet sentinel rather than test data, so
+// derivative errors at points whose stencil reads them are meaningless.
+static inline auto CCTK_ATTRIBUTE_ALWAYS_INLINE CCTK_HOST CCTK_DEVICE
+reads_outer_ghosts(const Loop::PointDesc &p,
+                   const Loop::vect<int, Loop::dim> &lbnd,
+                   const Loop::vect<int, Loop::dim> &lo,
+                   const Loop::vect<int, Loop::dim> &hi) noexcept -> bool {
+  for (int d = 0; d < Loop::dim; ++d) {
+    const auto gI{p.I[d] + lbnd[d]};
+    if (gI < lo[d] || gI >= hi[d]) {
+      return true;
+    }
+  }
+  return false;
+}
+
 extern "C" void CapyrX_TestMultiPatch_compute_deriv_error(CCTK_ARGUMENTS) {
   DECLARE_CCTK_ARGUMENTSX_CapyrX_TestMultiPatch_compute_deriv_error;
   DECLARE_CCTK_PARAMETERS;
+
+  // Half-width of the c4o_* stencils.
+  constexpr int stencil_radius = 2;
+
+  Loop::vect<int, Loop::dim> lo, hi;
+  {
+    std::array<CCTK_INT, 2 * Loop::dim> is_interpatch_face{};
+    if (CCTK_IsFunctionAliased("MultiPatch_GetBoundarySpecification2")) {
+      MultiPatch_GetBoundarySpecification2(grid.patch, 2 * Loop::dim,
+                                           is_interpatch_face.data());
+    }
+
+    for (int d = 0; d < Loop::dim; ++d) {
+      lo[d] = is_interpatch_face[2 * d + 0]
+                  ? -1
+                  : grid.nghostzones[d] + stencil_radius;
+      hi[d] = is_interpatch_face[2 * d + 1]
+                  ? std::numeric_limits<int>::max()
+                  : grid.gsh[d] - grid.nghostzones[d] - stencil_radius;
+    }
+  }
+
+  const auto lbnd{grid.lbnd};
 
   if (CCTK_Equals(test_data, "standing wave")) {
     grid.loop_int_device<0, 0, 0>(
         grid.nghostzones,
         [=] CCTK_DEVICE(const Loop::PointDesc &p) CCTK_ATTRIBUTE_ALWAYS_INLINE {
           using namespace CapyrX::MultiPatch::GlobalDerivatives;
+
+          if (reads_outer_ghosts(p, lbnd, lo, hi)) {
+            dfdx(p.I) = 0;
+            dfdy(p.I) = 0;
+            dfdz(p.I) = 0;
+            d2fdx2(p.I) = 0;
+            d2fdy2(p.I) = 0;
+            d2fdz2(p.I) = 0;
+            d2fdxy(p.I) = 0;
+            d2fdxz(p.I) = 0;
+            d2fdyz(p.I) = 0;
+            return;
+          }
 
           const auto t{cctk_time};
           const auto x{vcoordx(p.I)};
@@ -433,6 +485,19 @@ extern "C" void CapyrX_TestMultiPatch_compute_deriv_error(CCTK_ARGUMENTS) {
         grid.nghostzones,
         [=] CCTK_DEVICE(const Loop::PointDesc &p) CCTK_ATTRIBUTE_ALWAYS_INLINE {
           using namespace CapyrX::MultiPatch::GlobalDerivatives;
+
+          if (reads_outer_ghosts(p, lbnd, lo, hi)) {
+            dfdx(p.I) = 0;
+            dfdy(p.I) = 0;
+            dfdz(p.I) = 0;
+            d2fdx2(p.I) = 0;
+            d2fdy2(p.I) = 0;
+            d2fdz2(p.I) = 0;
+            d2fdxy(p.I) = 0;
+            d2fdxz(p.I) = 0;
+            d2fdyz(p.I) = 0;
+            return;
+          }
 
           const auto x{vcoordx(p.I)};
           const auto y{vcoordy(p.I)};

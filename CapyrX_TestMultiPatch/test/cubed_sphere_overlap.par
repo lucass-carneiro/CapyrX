@@ -30,7 +30,7 @@ CapyrX_MultiPatch::run_unit_tests = yes
 
 CapyrX_MultiPatch::inner_boundary_radius = 1.0
 CapyrX_MultiPatch::outer_boundary_radius = 4.0
-CapyrX_MultiPatch::angular_cells         = 20
+CapyrX_MultiPatch::angular_cells         = 40
 CapyrX_MultiPatch::radial_cells          = 30
 CapyrX_MultiPatch::patch_overlap         = 2
                                                                         
@@ -53,6 +53,9 @@ CarpetX::out_metadata = no
 CarpetX::out_tsv = no
 CarpetX::out_tsv_vars = "
   CoordinatesX::vertex_coords
+  CapyrX_TestMultiPatch::color
+  CapyrX_TestMultiPatch::color_pre
+  CapyrX_TestMultiPatch::owner
   CapyrX_TestMultiPatch::test_data
   CapyrX_TestMultiPatch::interp_error
   CapyrX_TestMultiPatch::error

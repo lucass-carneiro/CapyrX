@@ -1,3 +1,7 @@
+# TwoCubes with bend = 0: the two grids align, so every interface ghost lies on
+# a donor point and interp_error is round-off. This checks the data exchange;
+# two_cubes_bend.par checks the interpolation.
+
 ActiveThorns = "
     CarpetX
     IOUtil

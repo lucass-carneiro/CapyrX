@@ -55,3 +55,14 @@ CarpetX::out_tsv_vars = "
   CapyrX_TestMultiPatch::interp_error
   CapyrX_TestMultiPatch::error
 "
+
+# Off-centre 1-D lines: on the equiangular map the centre lines are also
+# coordinate lines of the neighbouring patch, so their interpatch ghosts would
+# land on donor points. The line coordinates are patch-local; vertex_coords
+# gives the global position.
+IO::out_xline_y = 0.3
+IO::out_xline_z = 0.3
+IO::out_yline_x = 0.3
+IO::out_yline_z = 0.3
+IO::out_zline_x = 0.3
+IO::out_zline_y = 0.3

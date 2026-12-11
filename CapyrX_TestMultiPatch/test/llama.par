@@ -2,8 +2,9 @@
 # standing-wave interpatch interpolation and derivative errors at iteration 0.
 #
 # The 1-D output lines cross the cube<->wedge seam, where donor and receiver
-# grid points do not coincide (cube dx = 0.1, wedge dr = 0.15), so interp_error
-# measures a nonzero interpolation error at the interpatch ghosts.
+# grid points do not coincide (cube dx = 0.05, wedge dr = 0.15), and lie off the
+# wedge centres, so their wedge<->wedge ghosts fall between donor points too.
+# interp_error therefore measures a nonzero interpolation error on both seams.
 #
 # Llama requires interpolation_order >= 4, ghost_size >= 3,
 # patch_overlap >= ceil(order/2) and slave_overlap = no
@@ -43,12 +44,12 @@ CapyrX_MultiPatch::slave_overlap  = no
 
 CapyrX_MultiPatch::inner_boundary_radius = 1.0
 CapyrX_MultiPatch::outer_boundary_radius = 4.0
-CapyrX_MultiPatch::angular_cells         = 20
+CapyrX_MultiPatch::angular_cells         = 40
 CapyrX_MultiPatch::radial_cells          = 20
 
-CapyrX_MultiPatch::cartesian_ncells_i = 20
-CapyrX_MultiPatch::cartesian_ncells_j = 20
-CapyrX_MultiPatch::cartesian_ncells_k = 20
+CapyrX_MultiPatch::cartesian_ncells_i = 40
+CapyrX_MultiPatch::cartesian_ncells_j = 40
+CapyrX_MultiPatch::cartesian_ncells_k = 40
 
 CapyrX_TestMultiPatch::test_data = "standing wave"
 
@@ -73,3 +74,14 @@ CarpetX::out_tsv_vars = "
   CapyrX_TestMultiPatch::interp_error
   CapyrX_TestMultiPatch::error
 "
+
+# Off-centre 1-D lines: on the equiangular map the centre lines are also
+# coordinate lines of the neighbouring patch, so their interpatch ghosts would
+# land on donor points. The line coordinates are patch-local; vertex_coords
+# gives the global position.
+IO::out_xline_y = 0.3
+IO::out_xline_z = 0.3
+IO::out_yline_x = 0.3
+IO::out_yline_z = 0.3
+IO::out_zline_x = 0.3
+IO::out_zline_y = 0.3

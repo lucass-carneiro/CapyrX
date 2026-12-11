@@ -3,6 +3,8 @@
 # No dissipation
 # With NewRadX boundaries
 # Overlap
+# The pulse crosses the outer boundary at t = 4; at t = 6 the error holds what
+# the boundary reflected back into the grid.
 
 ActiveThorns = "
     CapyrX_MultiPatch
@@ -14,18 +16,18 @@ ActiveThorns = "
 "
 
 ###### Settings ######
-$itlast    = 32
-$out_every = 8
+$itlast    = 360
+$out_every = 120
 
 $r0 = 1.0
-$rf = 11.0
+$rf = 4.0
 
 $ghosts       = 2
 $interp_order = 3
 $overlap      = 2
 
-$angular_cells = 32 - 2 * $overlap
-$radial_cells  = 160 - $overlap
+$angular_cells = 24 - 2 * $overlap
+$radial_cells  = 32 - $overlap
 
 $verbose = yes
 ######################
@@ -38,9 +40,9 @@ CarpetX::verbose = $verbose
 CarpetX::poison_undefined_values = yes
 
 # Block distribution (MPI grid decomposition)
-CarpetX::blocking_factor_x = 16
-CarpetX::blocking_factor_y = 16
-CarpetX::blocking_factor_z = 16
+CarpetX::blocking_factor_x = 4
+CarpetX::blocking_factor_y = 4
+CarpetX::blocking_factor_z = 4
 
 # Tiling (OpenMP threading within each MPI box)
 CarpetX::max_tile_size_x = 1024000  # unlimited – SIMD vectorises along x
@@ -95,6 +97,8 @@ CarpetX::out_metadata    = no
 CarpetX::out_performance = no
 
 CarpetX::out_tsv_vars = "
+    CoordinatesX::vertex_coords
     CapyrX_WaveToy_SecondOrder::state
     CapyrX_WaveToy_SecondOrder::energy
+    CapyrX_WaveToy_SecondOrder::error
 "

@@ -1,4 +1,6 @@
-# Gaussian on the Thornburg06 system
+# Quadrupolar Gaussian on the Thornburg06 system
+# With NewRadX boundaries
+# The outgoing half of the pulse crosses the outer boundary at t = 3.
 
 ActiveThorns = "
     CapyrX_MultiPatch
@@ -10,18 +12,18 @@ ActiveThorns = "
 "
 
 ###### Settings ######
-$itlast    = 32
-$out_every = 8
+$itlast    = 400
+$out_every = 80
 
 $r0 = 1.0
-$rf = 11.0
+$rf = 6.0
 
 $ghosts       = 2
 $interp_order = 3
 $overlap      = 2
 
-$angular_cells = 32 - 2 * $overlap
-$radial_cells  = 160
+$angular_cells = 24 - 2 * $overlap
+$radial_cells  = 40
 
 $verbose = yes
 ######################
@@ -34,9 +36,9 @@ CarpetX::verbose = $verbose
 CarpetX::poison_undefined_values = yes
 
 # Block distribution (MPI grid decomposition)
-CarpetX::blocking_factor_x = 16
-CarpetX::blocking_factor_y = 16
-CarpetX::blocking_factor_z = 16
+CarpetX::blocking_factor_x = 8
+CarpetX::blocking_factor_y = 8
+CarpetX::blocking_factor_z = 8
 
 # Tiling (OpenMP threading within each MPI box)
 CarpetX::max_tile_size_x = 1024000  # unlimited – SIMD vectorises along x
@@ -69,7 +71,7 @@ CapyrX_WaveToy_SecondOrder::use_newradx     = yes
 CapyrX_WaveToy_SecondOrder::initial_condition = "Quadrupolar Gaussian"
 CapyrX_WaveToy_SecondOrder::amplitude         = 1.0
 CapyrX_WaveToy_SecondOrder::gaussian_width    = 1.0 / 2.0
-CapyrX_WaveToy_SecondOrder::quad_gaussian_R0  = 4 * $r0
+CapyrX_WaveToy_SecondOrder::quad_gaussian_R0  = 3 * $r0
 
 # Boundary conditions
 CarpetX::boundary_x       = "neumann"
@@ -92,6 +94,7 @@ CarpetX::out_metadata    = no
 CarpetX::out_performance = no
 
 CarpetX::out_tsv_vars = "
+    CoordinatesX::vertex_coords
     CapyrX_WaveToy_SecondOrder::state
     CapyrX_WaveToy_SecondOrder::energy
 "

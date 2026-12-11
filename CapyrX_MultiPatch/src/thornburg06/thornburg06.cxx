@@ -1,4 +1,5 @@
 #include "thornburg06.hxx"
+#include "unit_tests.hxx"
 
 #include <cmath>
 #include <limits>
@@ -632,207 +633,116 @@ auto make_system(const PatchParams &par) -> PatchSystem {
                                  make_patch(PatchPiece::minus_z, par)}};
 }
 
-template <typename fp_type>
-static inline auto isapprox(fp_type x, fp_type y, fp_type atol = 0.0) -> bool {
-  using std::abs;
-  using std::max;
-  using std::sqrt;
-
-  const fp_type rtol{
-      atol > 0.0 ? 0.0 : sqrt(std::numeric_limits<fp_type>::epsilon())};
-  return abs(x - y) <= max(atol, rtol * max(abs(x), abs(y)));
-}
-
 auto unit_test(std::size_t repetitions, std::size_t seed,
                const PatchParams &par) -> bool {
-  using std::cos;
-  using std::sin;
+  using UnitTests::near;
 
-  using real_dist = std::uniform_real_distribution<CCTK_REAL>;
-  using int_dist = std::uniform_int_distribution<CCTK_INT>;
+  UnitTests::engine_t engine{
+      static_cast<UnitTests::engine_t::result_type>(seed)};
 
-  std::mt19937 engine{static_cast<unsigned long>(seed)};
+  const auto r0{par.inner_boundary};
+  const auto r1{par.outer_boundary};
+  const int npatches{static_cast<int>(PatchPiece::unknown)};
 
-  real_dist r_dist{0.0, par.outer_boundary};
-  real_dist theta_dist{0.0, M_PI};
-  real_dist phi_dist{0.0, 2.0 * M_PI};
+  PatchParams nominal_par{par};
+  nominal_par.patch_overlap = 0;
+  const auto nominal{make_system(nominal_par)};
+  const auto boxes{UnitTests::sampling_boxes(nominal, make_system(par))};
 
-  real_dist local_dist{-1.0, 1.0};
-  int_dist patch_dist{0, static_cast<CCTK_INT>(PatchPiece::unknown) - 1};
+  const auto l2g{
+      [&](int p, const svec_t &l) { return local2global(par, p, l); }};
+  const auto g2l{[&](const svec_t &g) { return global2local(par, g); }};
+  const auto d2{
+      [&](int p, const svec_t &l) { return d2local_dglobal2(par, p, l); }};
+
+  std::vector<int> shells{};
+  for (int p = 0; p < npatches; ++p) {
+    shells.push_back(p);
+  }
 
   bool all_pass{true};
 
-  // local2global(global2local(global)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const auto r{r_dist(engine)};
-    const auto theta{theta_dist(engine)};
-    const auto phi{phi_dist(engine)};
+  all_pass =
+      UnitTests::check_spacing("Thornburg06", nominal, make_system(par)) &&
+      all_pass;
 
-    const auto x{r * sin(theta) * cos(phi)};
-    const auto y{r * sin(theta) * sin(phi)};
-    const auto z{r * cos(theta)};
-
-    const svec_t g_i{x, y, z};
-
-    const auto l{global2local(par, g_i)};
-    const auto g_f{local2global(par, std::get<0>(l), std::get<1>(l))};
-
-    const auto passed{isapprox(g_i(0), g_f(0)) && isapprox(g_i(1), g_f(1)) &&
-                      isapprox(g_i(2), g_f(2))};
-
-    if (!passed) {
-      CCTK_VINFO("local2global(global2local(global)) == global repetition %i "
-                 "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) "
-                 "but got (%.16f, %.16f, %.16f)",
-                 i, g_i(0), g_i(1), g_i(2), g_f(0), g_f(1), g_f(2));
-      all_pass = false;
-    }
-  }
-
-  // global2local(local2global(local)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const int p_i{patch_dist(engine)};
-    const svec_t l_i{local_dist(engine), local_dist(engine),
-                     local_dist(engine)};
-
-    const auto g{local2global(par, p_i, l_i)};
-    const auto l{global2local(par, g)};
-
-    const auto &p_f{std::get<0>(l)};
-    const auto &l_f{std::get<1>(l)};
-
-    const auto passed{isapprox(l_i(0), l_f(0)) && isapprox(l_i(1), l_f(1)) &&
-                      isapprox(l_i(2), l_f(2)) && p_i == p_f};
-
-    if (!passed) {
-      CCTK_VINFO(
-          "global2local(local2global(local)) == global repetition %i "
-          "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) patch %i "
-          "but got (%.16f, %.16f, %.16f) patch %i",
-          i, l_i(0), l_i(1), l_i(2), p_i, l_f(0), l_f(1), l_f(2), p_f);
-      all_pass = false;
-    }
-  }
-
-  // Patch owner
   {
-    const svec_t global_coords{par.inner_boundary +
-                                   (par.outer_boundary - par.inner_boundary) /
-                                       CCTK_REAL{2.0},
-                               CCTK_REAL{0.0}, CCTK_REAL{0.0}};
+    std::uniform_real_distribution<CCTK_REAL> r_dist{r0, r1};
+    const auto sample_global{[&]() {
+      const CCTK_REAL r{r_dist(engine)};
+      const svec_t dir{UnitTests::random_direction(engine)};
+      return svec_t{r * dir(0), r * dir(1), r * dir(2)};
+    }};
+    all_pass = UnitTests::check_global_roundtrips(
+                   "Thornburg06", repetitions, r1, sample_global, l2g, g2l) &&
+               all_pass;
+  }
+
+  // Points in the hole r < r0 are not rejected: global2local hands them to the
+  // patch of the dominant axis with a radial local coordinate below -1.
+  {
+    std::uniform_real_distribution<CCTK_REAL> r_dist{CCTK_REAL{0.01} * r0, r0};
+    for (std::size_t rep = 0; rep < repetitions; ++rep) {
+      const CCTK_REAL r{r_dist(engine)};
+      const svec_t dir{UnitTests::random_direction(engine)};
+      const svec_t g{r * dir(0), r * dir(1), r * dir(2)};
+      const auto l{global2local(par, g)};
+      const int q{std::get<0>(l)};
+      const svec_t lq{std::get<1>(l)};
+      const bool passed{0 <= q && q < npatches && lq(2) < -1 &&
+                        near(local2global(par, q, lq), g, r1)};
+      if (!passed) {
+        CCTK_VINFO("Thornburg06: inner-hole check \033[1;31mFAILED\033[0m. "
+                   "Global (%.16f, %.16f, %.16f) -> patch %i local (%.16f, "
+                   "%.16f, %.16f)",
+                   g(0), g(1), g(2), q, lq(0), lq(1), lq(2));
+        all_pass = false;
+      }
+    }
+  }
+
+  all_pass =
+      UnitTests::check_local_roundtrips("Thornburg06", nominal, boxes,
+                                        repetitions, engine, r1, l2g, g2l) &&
+      all_pass;
+
+  {
+    const svec_t global_coords{r0 + (r1 - r0) / CCTK_REAL{2.0}, CCTK_REAL{0.0},
+                               CCTK_REAL{0.0}};
     const auto owner{get_owner_patch(par, global_coords)};
 
     if (owner != PatchPiece::plus_x) {
-      CCTK_VINFO(
-          "Patch owner test failed. Expected owner patch %i but got patch %i",
-          static_cast<int>(PatchPiece::plus_x), static_cast<int>(owner));
+      CCTK_VINFO("Thornburg06: patch owner test \033[1;31mFAILED\033[0m. "
+                 "Expected owner patch %i but got patch %i",
+                 static_cast<int>(PatchPiece::plus_x), static_cast<int>(owner));
       all_pass = false;
     }
   }
 
-  // Check the analytic J and dJ against central differences of local2global
-  // with J.M = I and dJ(i)(j,k).M(k,m) = dJ(i)(j)/dlocal_m, where
-  // M(k,m) = dglobal_k/dlocal_m. Samples cover the overlap band, which
-  // interpatch interpolation reads.
-  {
-    using std::abs;
-    using std::max;
-    using std::pow;
-    using std::sqrt;
+  const auto axis{[](int q) { return UnitTests::shell_axis(q, 0); }};
+  const auto expected{
+      [&](const svec_t &n, const svec_t &A, const svec_t &B, const svec_t &l) {
+        return UnitTests::equiangular_shell_point(n, A, B, l, r0, r1);
+      }};
+  all_pass = UnitTests::check_shell_map("Thornburg06", nominal, shells, boxes,
+                                        repetitions, engine, r1, l2g, axis,
+                                        expected) &&
+             all_pass;
 
-    const CCTK_REAL eps{std::numeric_limits<CCTK_REAL>::epsilon()};
-    const CCTK_REAL h{pow(eps, CCTK_REAL{1} / 3)};
-    const CCTK_REAL tol{CCTK_REAL{1000} * pow(eps, CCTK_REAL{2} / 3)};
+  all_pass = UnitTests::check_equiangular("Thornburg06", shells, boxes,
+                                          repetitions, engine, r1, l2g) &&
+             all_pass;
 
-    const auto close{[&](CCTK_REAL x, CCTK_REAL y) {
-      return abs(x - y) <= tol + tol * max(abs(x), abs(y));
-    }};
-
-    const CCTK_REAL angular_extent{
-        CCTK_REAL{1} + CCTK_REAL{2} * par.patch_overlap / par.angular_cells};
-    real_dist angular_dist{-angular_extent, angular_extent};
-    real_dist radial_dist{-1.0, 1.0};
-    std::size_t jac_checks{0};
-
-    for (int p = 0; p <= static_cast<int>(PatchPiece::unknown) - 1; ++p) {
-      for (CCTK_INT rep = 0; rep < repetitions; ++rep) {
-        const svec_t l0{angular_dist(engine), angular_dist(engine),
-                        radial_dist(engine)};
-
-        const auto base{d2local_dglobal2(par, p, l0)};
-        const auto &J0{std::get<1>(base)};
-        const auto &dJ0{std::get<2>(base)};
-
-        // The local c spans [r0, r1], so a fixed step in c is too coarse near
-        // r0 on wide shells; scale the radial step with the radius instead.
-        const auto &g0{std::get<0>(base)};
-        const CCTK_REAL radial_scale{
-            2 * sqrt(g0(0) * g0(0) + g0(1) * g0(1) + g0(2) * g0(2)) /
-            (par.outer_boundary - par.inner_boundary)};
-
-        ++jac_checks;
-
-        for (int m = 0; m < 3; ++m) {
-          // Use the represented step so the rounding of l0 +/- step cancels.
-          const CCTK_REAL step{m == 2 ? h * radial_scale : h};
-          svec_t lp{l0}, lm{l0};
-          lp(m) += step;
-          lm(m) -= step;
-          const CCTK_REAL two_h{lp(m) - lm(m)};
-
-          const auto base_p{d2local_dglobal2(par, p, lp)};
-          const auto base_m{d2local_dglobal2(par, p, lm)};
-          const auto &gp{std::get<0>(base_p)};
-          const auto &gm{std::get<0>(base_m)};
-          const auto &Jp{std::get<1>(base_p)};
-          const auto &Jm{std::get<1>(base_m)};
-
-          CCTK_REAL M[3];
-          for (int k = 0; k < 3; ++k) {
-            M[k] = (gp(k) - gm(k)) / two_h;
-          }
-
-          for (int i = 0; i < 3; ++i) {
-            CCTK_REAL jm{0};
-            for (int k = 0; k < 3; ++k) {
-              jm += J0(i)(k) * M[k];
-            }
-            const CCTK_REAL expected{i == m ? CCTK_REAL{1} : CCTK_REAL{0}};
-            if (!close(jm, expected)) {
-              CCTK_VINFO("Jacobian J.M = I check \033[1;31mFAILED\033[0m on "
-                         "patch %i, local (%.16f, %.16f, %.16f), entry "
-                         "(%i,%i): got %.16e, expected %.16e",
-                         p, l0(0), l0(1), l0(2), i, m, jm, expected);
-              all_pass = false;
-            }
-          }
-
-          for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-              const CCTK_REAL fd{(Jp(i)(j) - Jm(i)(j)) / two_h};
-              CCTK_REAL analytic{0};
-              for (int k = 0; k < 3; ++k) {
-                analytic += dJ0(i)(j, k) * M[k];
-              }
-              if (!close(fd, analytic)) {
-                CCTK_VINFO("Jacobian derivative dJ check \033[1;31mFAILED"
-                           "\033[0m on patch %i, local (%.16f, %.16f, %.16f), "
-                           "entry (%i,%i,%i): FD %.16e, analytic %.16e",
-                           p, l0(0), l0(1), l0(2), i, j, m, fd, analytic);
-                all_pass = false;
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (jac_checks == 0) {
-      CCTK_VINFO("Jacobian FD check exercised no samples "
-                 "\033[1;31m(vacuous)\033[0m. Increase repetitions.");
-      all_pass = false;
-    }
-  }
+  // The local c spans [r0, r1], so a fixed step in c is too coarse near r0 on
+  // wide shells; scale the radial step with the radius instead.
+  const auto sample_local{
+      [&](int p) { return UnitTests::sample(engine, boxes.at(p)); }};
+  const auto step_size{[&](int, const svec_t &, const svec_t &g0, int m) {
+    return m == 2 ? 2 * UnitTests::norm(g0) / (r1 - r0) : CCTK_REAL{1};
+  }};
+  all_pass = UnitTests::check_jacobians("Thornburg06", npatches, repetitions,
+                                        r1, l2g, d2, sample_local, step_size) &&
+             all_pass;
 
   return all_pass;
 }

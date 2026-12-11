@@ -277,12 +277,12 @@ static inline void local2global_kernel(const CCTK_INT npoints,
           .ncells_k = cartesian_ncells_k,
 
           .xmin = cartesian_xmin,
-          .ymin = cartesian_xmin,
-          .zmin = cartesian_xmin,
+          .ymin = cartesian_ymin,
+          .zmin = cartesian_zmin,
 
           .xmax = cartesian_xmax,
-          .ymax = cartesian_xmax,
-          .zmax = cartesian_xmax,
+          .ymax = cartesian_ymax,
+          .zmax = cartesian_zmax,
       };
       global_vars = Cartesian::local2global(p, patch, local_coords);
     } else if constexpr (sys == PatchSystems::cubed_spehre) {
@@ -428,12 +428,12 @@ extern "C" int CapyrX_MultiPatch_Setup() {
         .ncells_k = cartesian_ncells_k,
 
         .xmin = cartesian_xmin,
-        .ymin = cartesian_xmin,
-        .zmin = cartesian_xmin,
+        .ymin = cartesian_ymin,
+        .zmin = cartesian_zmin,
 
         .xmax = cartesian_xmax,
-        .ymax = cartesian_xmax,
-        .zmax = cartesian_xmax,
+        .ymax = cartesian_ymax,
+        .zmax = cartesian_zmax,
     };
 
     g_patch_system = std::make_unique<PatchSystem>(Cartesian::make_system(p));
@@ -654,12 +654,12 @@ extern "C" void CapyrX_MultiPatch_Coordinates_Setup(CCTK_ARGUMENTS) {
         .ncells_k = cartesian_ncells_k,
 
         .xmin = cartesian_xmin,
-        .ymin = cartesian_xmin,
-        .zmin = cartesian_xmin,
+        .ymin = cartesian_ymin,
+        .zmin = cartesian_zmin,
 
         .xmax = cartesian_xmax,
-        .ymax = cartesian_xmax,
-        .zmax = cartesian_xmax,
+        .ymax = cartesian_ymax,
+        .zmax = cartesian_zmax,
     };
     coordinate_setup_kernel<PatchSystems::cartesian>(cctkGH, par);
     break;
@@ -867,6 +867,90 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
   }
 }
 
+// The unit tests build their patch system from the parameters themselves, so
+// they cover the running grid only if it is the same system.
+static auto check_same_system(const PatchSystem &tested) -> bool {
+  const auto &running{*g_patch_system};
+  if (running.patches.size() != tested.patches.size()) {
+    CCTK_VINFO("Patch system check \033[1;31mFAILED\033[0m: %d patches "
+               "running, %d tested",
+               int(running.patches.size()), int(tested.patches.size()));
+    return false;
+  }
+
+  bool pass{true};
+  for (std::size_t p = 0; p < tested.patches.size(); ++p) {
+    const auto &a{tested.patches.at(p)};
+    const auto &b{running.patches.at(p)};
+    bool same{true};
+    for (int d = 0; d < dim; ++d) {
+      same = same && a.ncells[d] == b.ncells[d] && a.xmin[d] == b.xmin[d] &&
+             a.xmax[d] == b.xmax[d];
+      for (int s = 0; s < 2; ++s) {
+        same = same &&
+               a.faces[s][d].is_outer_boundary ==
+                   b.faces[s][d].is_outer_boundary &&
+               a.faces[s][d].other_patch == b.faces[s][d].other_patch;
+      }
+    }
+    if (!same) {
+      CCTK_VINFO("Patch system check \033[1;31mFAILED\033[0m on patch %d: "
+                 "running [%g, %g] x [%g, %g] x [%g, %g], tested [%g, %g] x "
+                 "[%g, %g] x [%g, %g]",
+                 int(p), double(b.xmin[0]), double(b.xmax[0]),
+                 double(b.xmin[1]), double(b.xmax[1]), double(b.xmin[2]),
+                 double(b.xmax[2]), double(a.xmin[0]), double(a.xmax[0]),
+                 double(a.xmin[1]), double(a.xmax[1]), double(a.xmin[2]),
+                 double(a.xmax[2]));
+      pass = false;
+    }
+  }
+  return pass;
+}
+
+// The aliased MultiPatch1_{Local,Global}2 functions have no runtime callers,
+// so a patch system missing from their switches would go unnoticed otherwise.
+static auto check_dispatch_roundtrip() -> bool {
+  const auto &patches{g_patch_system->patches};
+  const CCTK_INT n{static_cast<CCTK_INT>(patches.size())};
+
+  std::vector<CCTK_INT> in_patch(n), out_patch(n);
+  std::vector<CCTK_REAL> in_lx(n), in_ly(n), in_lz(n);
+  std::vector<CCTK_REAL> gx(n), gy(n), gz(n);
+  std::vector<CCTK_REAL> out_lx(n), out_ly(n), out_lz(n);
+
+  for (CCTK_INT i = 0; i < n; ++i) {
+    const auto &patch{patches.at(i)};
+    in_patch[i] = i;
+    in_lx[i] = (patch.xmin[0] + patch.xmax[0]) / 2;
+    in_ly[i] = (patch.xmin[1] + patch.xmax[1]) / 2;
+    in_lz[i] = (patch.xmin[2] + patch.xmax[2]) / 2;
+  }
+
+  MultiPatch1_LocalToGlobal2(n, in_patch.data(), in_lx.data(), in_ly.data(),
+                             in_lz.data(), gx.data(), gy.data(), gz.data());
+  MultiPatch1_GlobalToLocal2(n, gx.data(), gy.data(), gz.data(),
+                             out_patch.data(), out_lx.data(), out_ly.data(),
+                             out_lz.data());
+
+  bool pass{true};
+  for (CCTK_INT i = 0; i < n; ++i) {
+    const bool ok{out_patch[i] == in_patch[i] &&
+                  std::fabs(out_lx[i] - in_lx[i]) < 1e-10 &&
+                  std::fabs(out_ly[i] - in_ly[i]) < 1e-10 &&
+                  std::fabs(out_lz[i] - in_lz[i]) < 1e-10};
+    if (!ok) {
+      CCTK_VINFO("Dispatch round trip \033[1;31mFAILED\033[0m for patch %d: "
+                 "recovered patch %d local (%.16f, %.16f, %.16f)",
+                 int(in_patch[i]), int(out_patch[i]), out_lx[i], out_ly[i],
+                 out_lz[i]);
+      pass = false;
+    }
+  }
+
+  return pass;
+}
+
 extern "C" void CapyrX_MultiPatch_Run_Unit_Tests(CCTK_ARGUMENTS) {
   DECLARE_CCTK_PARAMETERS;
 
@@ -886,15 +970,16 @@ extern "C" void CapyrX_MultiPatch_Run_Unit_Tests(CCTK_ARGUMENTS) {
         .ncells_k = cartesian_ncells_k,
 
         .xmin = cartesian_xmin,
-        .ymin = cartesian_xmin,
-        .zmin = cartesian_xmin,
+        .ymin = cartesian_ymin,
+        .zmin = cartesian_zmin,
 
         .xmax = cartesian_xmax,
-        .ymax = cartesian_xmax,
-        .zmax = cartesian_xmax,
+        .ymax = cartesian_ymax,
+        .zmax = cartesian_zmax,
     };
 
     pass = Cartesian::unit_test(test_repetitions, test_seed, par);
+    pass = check_same_system(Cartesian::make_system(par)) && pass;
 
   } else if (CCTK_EQUALS(patch_system, "Cubed sphere")) {
     CubedSphere::PatchParams par{.angular_cells = angular_cells,
@@ -904,6 +989,7 @@ extern "C" void CapyrX_MultiPatch_Run_Unit_Tests(CCTK_ARGUMENTS) {
                                  .patch_overlap = patch_overlap};
 
     pass = CubedSphere::unit_test(test_repetitions, test_seed, par);
+    pass = check_same_system(CubedSphere::make_system(par)) && pass;
 
   } else if (CCTK_EQUALS(patch_system, "Thornburg06")) {
     Thornburg06::PatchParams par{.angular_cells = angular_cells,
@@ -913,6 +999,7 @@ extern "C" void CapyrX_MultiPatch_Run_Unit_Tests(CCTK_ARGUMENTS) {
                                  .patch_overlap = patch_overlap};
 
     pass = Thornburg06::unit_test(test_repetitions, test_seed, par);
+    pass = check_same_system(Thornburg06::make_system(par)) && pass;
 
   } else if (CCTK_EQUALS(patch_system, "TwoCubes")) {
     const TwoCubes::PatchParams par{.ncells_x = cartesian_ncells_i,
@@ -931,38 +1018,7 @@ extern "C" void CapyrX_MultiPatch_Run_Unit_Tests(CCTK_ARGUMENTS) {
 
                                     .patch_overlap = patch_overlap};
     pass = TwoCubes::unit_test(test_repetitions, test_seed, par);
-
-    // Round-trip through the C dispatch functions so the two_cubes cases in
-    // the MultiPatch1_{Local,Global}2 switches are actually exercised: a
-    // missing case would abort here. (These aliased functions have no runtime
-    // callers yet, so the switches are otherwise untested.)
-    {
-      constexpr CCTK_INT n{2};
-      const CCTK_INT in_patch[n]{0, 1};
-      const CCTK_REAL in_lx[n]{0.0, 0.0}, in_ly[n]{0.0, 0.0},
-          in_lz[n]{0.0, 0.0};
-      CCTK_REAL gx[n], gy[n], gz[n];
-      MultiPatch1_LocalToGlobal2(n, in_patch, in_lx, in_ly, in_lz, gx, gy, gz);
-
-      CCTK_INT out_patch[n];
-      CCTK_REAL out_lx[n], out_ly[n], out_lz[n];
-      MultiPatch1_GlobalToLocal2(n, gx, gy, gz, out_patch, out_lx, out_ly,
-                                 out_lz);
-
-      for (CCTK_INT i = 0; i < n; ++i) {
-        const bool ok{out_patch[i] == in_patch[i] &&
-                      std::fabs(out_lx[i] - in_lx[i]) < 1e-10 &&
-                      std::fabs(out_ly[i] - in_ly[i]) < 1e-10 &&
-                      std::fabs(out_lz[i] - in_lz[i]) < 1e-10};
-        if (!ok) {
-          CCTK_VINFO("TwoCubes dispatch round-trip \033[1;31mFAILED\033[0m for "
-                     "patch %d: recovered patch %d local (%.16f, %.16f, %.16f)",
-                     int(in_patch[i]), int(out_patch[i]), out_lx[i], out_ly[i],
-                     out_lz[i]);
-          pass = false;
-        }
-      }
-    }
+    pass = check_same_system(TwoCubes::make_system(par)) && pass;
 
   } else if (CCTK_EQUALS(patch_system, "Llama")) {
     const Llama::PatchParams par{.angular_cells = angular_cells,
@@ -975,12 +1031,15 @@ extern "C" void CapyrX_MultiPatch_Run_Unit_Tests(CCTK_ARGUMENTS) {
                                  .patch_overlap = patch_overlap};
 
     pass = Llama::unit_test(test_repetitions, test_seed, par);
+    pass = check_same_system(Llama::make_system(par)) && pass;
 
   } else {
     CCTK_VERROR(
         "Cannot run internal unit tests for unknown patch system \"%s\"",
         patch_system);
   }
+
+  pass = check_dispatch_roundtrip() && pass;
 
   if (pass) {
     CCTK_VINFO("Internal unit tests for patch \"%s\" have PASSED",

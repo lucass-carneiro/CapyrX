@@ -2,9 +2,11 @@
 #include "multipatch.hxx"
 #include "patch_systems.hxx"
 #include "type_aliases.hxx"
+#include "unit_tests.hxx"
 
-#include <random>
+#include <algorithm>
 #include <cmath>
+#include <random>
 
 namespace CapyrX::MultiPatch::Cartesian {
 
@@ -63,69 +65,64 @@ auto make_system(const PatchParams &p) -> PatchSystem {
                      .patches = {patch}};
 }
 
-template <typename fp_type>
-static inline auto isapprox(fp_type x, fp_type y, fp_type atol = 0.0) -> bool {
-  using std::abs;
-  using std::max;
-  using std::sqrt;
-
-  const fp_type rtol{
-      atol > 0.0 ? 0.0 : sqrt(std::numeric_limits<fp_type>::epsilon())};
-  return abs(x - y) <= max(atol, rtol * max(abs(x), abs(y)));
-}
-
 auto unit_test(std::size_t repetitions, std::size_t seed,
                const PatchParams &par) -> bool {
-  using real_dist = std::uniform_real_distribution<CCTK_REAL>;
+  using UnitTests::near;
 
-  std::mt19937 engine{static_cast<unsigned long>(seed)};
+  UnitTests::engine_t engine{
+      static_cast<UnitTests::engine_t::result_type>(seed)};
 
-  real_dist x_dist{par.xmin, par.xmax};
-  real_dist y_dist{par.ymin, par.ymax};
-  real_dist z_dist{par.zmin, par.zmax};
+  const CCTK_REAL length{
+      std::max({std::abs(par.xmin), std::abs(par.xmax), std::abs(par.ymin),
+                std::abs(par.ymax), std::abs(par.zmin), std::abs(par.zmax)})};
+
+  const auto system{make_system(par)};
+  const auto boxes{UnitTests::sampling_boxes(system, system)};
+
+  const auto l2g{
+      [&](int p, const svec_t &l) { return local2global(par, p, l); }};
+  const auto g2l{[&](const svec_t &g) { return global2local(par, g); }};
+  const auto d2{
+      [&](int p, const svec_t &l) { return d2local_dglobal2(par, p, l); }};
+  const auto sample_local{
+      [&](int p) { return UnitTests::sample(engine, boxes.at(p)); }};
 
   bool all_pass{true};
 
-  // local2global(global2local(global)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const svec_t g_i{x_dist(engine), y_dist(engine), z_dist(engine)};
-    const auto l{Cartesian::global2local(par, g_i)};
-    const auto g_f{
-        Cartesian::local2global(par, std::get<0>(l), std::get<1>(l))};
+  all_pass = UnitTests::check_global_roundtrips(
+                 "Cartesian", repetitions, length,
+                 [&]() { return sample_local(0); }, l2g, g2l) &&
+             all_pass;
 
-    const auto passed{isapprox(g_i(0), g_f(0)) && isapprox(g_i(1), g_f(1)) &&
-                      isapprox(g_i(2), g_f(2))};
+  all_pass =
+      UnitTests::check_local_roundtrips("Cartesian", system, boxes, repetitions,
+                                        engine, length, l2g, g2l) &&
+      all_pass;
 
-    if (!passed) {
-      CCTK_VINFO("local2global(global2local(global)) == global repetition %i "
-                 "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) "
-                 "but got (%.16f, %.16f, %.16f)",
-                 i, g_i(0), g_i(1), g_i(2), g_f(0), g_f(1), g_f(2));
+  // The map is the identity: check the box corners and random samples.
+  const auto check{[&](const svec_t &l) {
+    const svec_t g{local2global(par, 0, l)};
+    if (!near(g, l, length)) {
+      CCTK_VINFO("Cartesian: identity check \033[1;31mFAILED\033[0m. Local "
+                 "(%.16f, %.16f, %.16f) -> global (%.16f, %.16f, %.16f)",
+                 l(0), l(1), l(2), g(0), g(1), g(2));
       all_pass = false;
     }
+  }};
+  for (int corner = 0; corner < 8; ++corner) {
+    check(svec_t{corner & 1 ? par.xmax : par.xmin,
+                 corner & 2 ? par.ymax : par.ymin,
+                 corner & 4 ? par.zmax : par.zmin});
+  }
+  for (std::size_t rep = 0; rep < repetitions; ++rep) {
+    check(sample_local(0));
   }
 
-  // global2local(local2global(local)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const svec_t l_i{x_dist(engine), y_dist(engine), z_dist(engine)};
-
-    const auto g{Cartesian::local2global(par, 0, l_i)};
-    const auto l{Cartesian::global2local(par, g)};
-
-    const auto &p{std::get<0>(l)};
-    const auto &l_f{std::get<1>(l)};
-
-    const auto passed{isapprox(l_i(0), l_f(0)) && isapprox(l_i(1), l_f(1)) &&
-                      isapprox(l_i(2), l_f(2)) && p == 0};
-
-    if (!passed) {
-      CCTK_VINFO("global2local(local2global(local)) == global repetition %i "
-                 "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) "
-                 "but got (%.16f, %.16f, %.16f)",
-                 i, l_i(0), l_i(1), l_i(2), l_f(0), l_f(1), l_f(2));
-      all_pass = false;
-    }
-  }
+  const auto step_size{
+      [&](int, const svec_t &, const svec_t &, int) { return length; }};
+  all_pass = UnitTests::check_jacobians("Cartesian", 1, repetitions, length,
+                                        l2g, d2, sample_local, step_size) &&
+             all_pass;
 
   return all_pass;
 }

@@ -1,6 +1,9 @@
 #include "two_cubes.hxx"
+#include "unit_tests.hxx"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <random>
 
 namespace CapyrX::MultiPatch::TwoCubes {
@@ -276,7 +279,8 @@ CCTK_HOST CCTK_DEVICE auto d2local_dglobal2(const PatchParams &par, int patch,
 static inline auto make_patch(const PatchPiece &p,
                               const PatchParams &par) -> Patch {
 
-  const auto dx{(par.xmax - par.xmin) / par.ncells_x};
+  // Each patch spans [-1, 1] in local a over ncells_x cells.
+  const CCTK_REAL dx{CCTK_REAL{2} / par.ncells_x};
 
   const PatchFace ob{true, -1};
   const PatchFace lc{false, static_cast<int>(PatchPiece::left)};
@@ -344,79 +348,132 @@ auto make_system(const PatchParams &par) -> PatchSystem {
                                  make_patch(PatchPiece::right, par)}};
 }
 
-template <typename fp_type>
-static inline auto isapprox(fp_type x, fp_type y, fp_type atol = 0.0) -> bool {
-  using std::abs;
-  using std::max;
-  using std::sqrt;
+static auto unit_test_config(std::size_t repetitions,
+                             UnitTests::engine_t &engine,
+                             const PatchParams &par) -> bool {
+  using UnitTests::near;
 
-  const fp_type rtol{
-      atol > 0.0 ? 0.0 : sqrt(std::numeric_limits<fp_type>::epsilon())};
-  return abs(x - y) <= max(atol, rtol * max(abs(x), abs(y)));
+  constexpr int npatches{2};
+  const int left{static_cast<int>(PatchPiece::left)};
+  const int right{static_cast<int>(PatchPiece::right)};
+
+  const CCTK_REAL length{
+      std::max({std::abs(par.xmin), std::abs(par.xmax), std::abs(par.ymin),
+                std::abs(par.ymax), std::abs(par.zmin), std::abs(par.zmax)})};
+
+  PatchParams nominal_par{par};
+  nominal_par.patch_overlap = 0;
+  const auto nominal{make_system(nominal_par)};
+  const auto boxes{UnitTests::sampling_boxes(nominal, make_system(par))};
+
+  const auto l2g{
+      [&](int p, const svec_t &l) { return local2global(par, p, l); }};
+  const auto g2l{[&](const svec_t &g) { return global2local(par, g); }};
+  const auto d2{
+      [&](int p, const svec_t &l) { return d2local_dglobal2(par, p, l); }};
+
+  char what[96];
+  std::snprintf(what, sizeof what,
+                "TwoCubes (bend %g, overlap %d, x in [%g, %g])",
+                double(par.bend), int(par.patch_overlap), double(par.xmin),
+                double(par.xmax));
+
+  bool all_pass{true};
+
+  all_pass =
+      UnitTests::check_spacing(what, nominal, make_system(par)) && all_pass;
+
+  {
+    std::uniform_real_distribution<CCTK_REAL> x_dist{par.xmin, par.xmax};
+    std::uniform_real_distribution<CCTK_REAL> y_dist{par.ymin, par.ymax};
+    std::uniform_real_distribution<CCTK_REAL> z_dist{par.zmin, par.zmax};
+    const auto sample_global{[&]() {
+      const CCTK_REAL x{x_dist(engine)};
+      const CCTK_REAL y{y_dist(engine)};
+      const CCTK_REAL z{z_dist(engine)};
+      return svec_t{x, y, z};
+    }};
+    all_pass = UnitTests::check_global_roundtrips(what, repetitions, length,
+                                                  sample_global, l2g, g2l) &&
+               all_pass;
+  }
+
+  all_pass = UnitTests::check_local_roundtrips(
+                 what, nominal, boxes, repetitions, engine, length, l2g, g2l) &&
+             all_pass;
+
+  // Each patch is bilinear in (a, b) through its four corners and linear in c.
+  // The outer x faces span [ymin, ymax]; at the interface the bend lifts the
+  // lower edge to ymin + bend.
+  {
+    const CCTK_REAL xmid{(par.xmin + par.xmax) / 2};
+    const CCTK_REAL corner_x[npatches][2]{{par.xmin, xmid}, {xmid, par.xmax}};
+    const CCTK_REAL corner_ylo[npatches][2]{{par.ymin, par.ymin + par.bend},
+                                            {par.ymin + par.bend, par.ymin}};
+
+    const auto expected{[&](int p, const svec_t &l) {
+      const CCTK_REAL wa{(1 + l(0)) / 2};
+      const CCTK_REAL wb{(1 + l(1)) / 2};
+      const CCTK_REAL x{(1 - wa) * corner_x[p][0] + wa * corner_x[p][1]};
+      const CCTK_REAL ylo{(1 - wa) * corner_ylo[p][0] + wa * corner_ylo[p][1]};
+      const CCTK_REAL y{(1 - wb) * ylo + wb * par.ymax};
+      const CCTK_REAL z{par.zmin + (1 + l(2)) / 2 * (par.zmax - par.zmin)};
+      return svec_t{x, y, z};
+    }};
+
+    const auto check{[&](int p, const svec_t &l) {
+      const svec_t got{local2global(par, p, l)};
+      const svec_t want{expected(p, l)};
+      if (!near(got, want, length)) {
+        CCTK_VINFO("%s: closed-form map check \033[1;31mFAILED\033[0m on "
+                   "patch %i, local (%.16f, %.16f, %.16f): got (%.16f, %.16f, "
+                   "%.16f), expected (%.16f, %.16f, %.16f)",
+                   what, p, l(0), l(1), l(2), got(0), got(1), got(2), want(0),
+                   want(1), want(2));
+        all_pass = false;
+      }
+    }};
+
+    for (const int p : {left, right}) {
+      for (int ia = -1; ia <= 1; ++ia) {
+        for (int ib = -1; ib <= 1; ++ib) {
+          for (int ic = -1; ic <= 1; ++ic) {
+            check(p, svec_t{CCTK_REAL(ia), CCTK_REAL(ib), CCTK_REAL(ic)});
+          }
+        }
+      }
+      for (std::size_t rep = 0; rep < repetitions; ++rep) {
+        check(p, UnitTests::sample(engine, boxes.at(p)));
+      }
+    }
+  }
+
+  const auto sample_local{
+      [&](int p) { return UnitTests::sample(engine, boxes.at(p)); }};
+  const auto step_size{
+      [](int, const svec_t &, const svec_t &, int) { return CCTK_REAL{1}; }};
+  all_pass = UnitTests::check_jacobians(what, npatches, repetitions, length,
+                                        l2g, d2, sample_local, step_size) &&
+             all_pass;
+
+  return all_pass;
 }
 
 auto unit_test(std::size_t repetitions, std::size_t seed,
                const PatchParams &par) -> bool {
-  using real_dist = std::uniform_real_distribution<CCTK_REAL>;
-  using int_dist = std::uniform_int_distribution<CCTK_INT>;
+  UnitTests::engine_t engine{
+      static_cast<UnitTests::engine_t::result_type>(seed)};
 
-  std::mt19937 engine{static_cast<std::mt19937>(seed)};
+  // The parfile bend is often zero, where the map is affine and its Jacobian
+  // derivatives vanish, and its x extent is often 2, where global and local
+  // spacings coincide. Also test a bent, overlapped grid with a wider x extent.
+  PatchParams other{par};
+  other.bend = CCTK_REAL{0.1} * (par.ymax - par.ymin);
+  other.xmax = par.xmin + CCTK_REAL{1.5} * (par.xmax - par.xmin);
+  other.patch_overlap = std::max(par.patch_overlap, CCTK_INT{2});
 
-  real_dist x_dist{par.xmin, par.xmax};
-  real_dist z_dist{par.ymin, par.ymax};
-  real_dist y_dist{par.zmin, par.zmax};
-  real_dist local_dist{-1.0, 1.0};
-  int_dist patch_dist{0, 1};
-
-  bool all_pass{true};
-
-  // local2global(global2local(global)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const auto x{x_dist(engine)};
-    const auto y{y_dist(engine)};
-    const auto z{z_dist(engine)};
-
-    const svec_t g_i{x, y, z};
-
-    const auto l{global2local(par, g_i)};
-    const auto g_f{local2global(par, std::get<0>(l), std::get<1>(l))};
-
-    const auto passed{isapprox(g_i(0), g_f(0)) && isapprox(g_i(1), g_f(1)) &&
-                      isapprox(g_i(2), g_f(2))};
-
-    if (!passed) {
-      CCTK_VINFO("local2global(global2local(global)) == global repetition %i "
-                 "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) "
-                 "but got (%.16f, %.16f, %.16f)",
-                 i, g_i(0), g_i(1), g_i(2), g_f(0), g_f(1), g_f(2));
-      all_pass = false;
-    }
-  }
-
-  // global2local(local2global(local)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const int p_i{patch_dist(engine)};
-    const svec_t l_i{local_dist(engine), local_dist(engine),
-                     local_dist(engine)};
-
-    const auto g{local2global(par, p_i, l_i)};
-    const auto l{global2local(par, g)};
-
-    const auto &p_f{std::get<0>(l)};
-    const auto &l_f{std::get<1>(l)};
-
-    const auto passed{isapprox(l_i(0), l_f(0)) && isapprox(l_i(1), l_f(1)) &&
-                      isapprox(l_i(2), l_f(2)) && p_i == p_f};
-
-    if (!passed) {
-      CCTK_VINFO(
-          "global2local(local2global(local)) == global repetition %i "
-          "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) patch %i "
-          "but got (%.16f, %.16f, %.16f) patch %i",
-          i, l_i(0), l_i(1), l_i(2), p_i, l_f(0), l_f(1), l_f(2), p_f);
-      all_pass = false;
-    }
-  }
+  bool all_pass{unit_test_config(repetitions, engine, par)};
+  all_pass = unit_test_config(repetitions, engine, other) && all_pass;
 
   return all_pass;
 }

@@ -1,4 +1,5 @@
 #include "cubed_sphere.hxx"
+#include "unit_tests.hxx"
 
 #include <cmath>
 #include <random>
@@ -1189,103 +1190,118 @@ auto make_system(const PatchParams &par) -> PatchSystem {
                                  make_patch(PatchPiece::minus_z, par)}};
 }
 
-template <typename fp_type>
-static inline auto isapprox(fp_type x, fp_type y, fp_type atol = 0.0) -> bool {
-  using std::abs;
-  using std::max;
-  using std::sqrt;
-
-  const fp_type rtol{
-      atol > 0.0 ? 0.0 : sqrt(std::numeric_limits<fp_type>::epsilon())};
-  return abs(x - y) <= max(atol, rtol * max(abs(x), abs(y)));
-}
-
 auto unit_test(std::size_t repetitions, std::size_t seed,
                const PatchParams &par) -> bool {
-  using std::cos;
-  using std::sin;
+  using UnitTests::near;
 
-  using real_dist = std::uniform_real_distribution<CCTK_REAL>;
-  using int_dist = std::uniform_int_distribution<CCTK_INT>;
+  UnitTests::engine_t engine{
+      static_cast<UnitTests::engine_t::result_type>(seed)};
 
-  std::mt19937 engine{static_cast<std::mt19937>(seed)};
+  const auto r0{par.inner_boundary};
+  const auto r1{par.outer_boundary};
+  const int npatches{static_cast<int>(PatchPiece::unknown)};
+  const int cube{static_cast<int>(PatchPiece::cartesian)};
 
-  real_dist r_dist{0.0, par.outer_boundary};
-  real_dist theta_dist{0.0, M_PI};
-  real_dist phi_dist{0.0, 2.0 * M_PI};
+  PatchParams nominal_par{par};
+  nominal_par.patch_overlap = 0;
+  const auto nominal{make_system(nominal_par)};
+  const auto boxes{UnitTests::sampling_boxes(
+      nominal, make_system(par), UnitTests::cube_shell_band(r0, r1))};
 
-  real_dist local_dist{-1.0, 1.0};
-  int_dist patch_dist{0, static_cast<CCTK_INT>(PatchPiece::unknown) - 1};
+  const auto l2g{
+      [&](int p, const svec_t &l) { return local2global(par, p, l); }};
+  const auto g2l{[&](const svec_t &g) { return global2local(par, g); }};
+  const auto d2{
+      [&](int p, const svec_t &l) { return d2local_dglobal2(par, p, l); }};
+
+  std::vector<int> shells{};
+  for (int p = cube + 1; p < npatches; ++p) {
+    shells.push_back(p);
+  }
 
   bool all_pass{true};
 
-  // local2global(global2local(global)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const auto r{r_dist(engine)};
-    const auto theta{theta_dist(engine)};
-    const auto phi{phi_dist(engine)};
+  all_pass =
+      UnitTests::check_spacing("Cubed sphere", nominal, make_system(par)) &&
+      all_pass;
 
-    const auto x{r * sin(theta) * cos(phi)};
-    const auto y{r * sin(theta) * sin(phi)};
-    const auto z{r * cos(theta)};
-
-    const svec_t g_i{x, y, z};
-
-    const auto l{global2local(par, g_i)};
-    const auto g_f{local2global(par, std::get<0>(l), std::get<1>(l))};
-
-    const auto passed{isapprox(g_i(0), g_f(0)) && isapprox(g_i(1), g_f(1)) &&
-                      isapprox(g_i(2), g_f(2))};
-
-    if (!passed) {
-      CCTK_VINFO("local2global(global2local(global)) == global repetition %i "
-                 "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) "
-                 "but got (%.16f, %.16f, %.16f)",
-                 i, g_i(0), g_i(1), g_i(2), g_f(0), g_f(1), g_f(2));
-      all_pass = false;
-    }
-  }
-
-  // global2local(local2global(local)) == global ?
-  for (CCTK_INT i = 0; i < repetitions; i++) {
-    const int p_i{patch_dist(engine)};
-    const svec_t l_i{local_dist(engine), local_dist(engine),
-                     local_dist(engine)};
-
-    const auto g{local2global(par, p_i, l_i)};
-    const auto l{global2local(par, g)};
-
-    const auto &p_f{std::get<0>(l)};
-    const auto &l_f{std::get<1>(l)};
-
-    const auto passed{isapprox(l_i(0), l_f(0)) && isapprox(l_i(1), l_f(1)) &&
-                      isapprox(l_i(2), l_f(2)) && p_i == p_f};
-
-    if (!passed) {
-      CCTK_VINFO(
-          "global2local(local2global(local)) == global repetition %i "
-          "\033[1;31mFAILED\033[0m. Expected (%.16f, %.16f, %.16f) patch %i "
-          "but got (%.16f, %.16f, %.16f) patch %i",
-          i, l_i(0), l_i(1), l_i(2), p_i, l_f(0), l_f(1), l_f(2), p_f);
-      all_pass = false;
-    }
-  }
-
-  // Patch owner
   {
-    const svec_t global_coords{par.inner_boundary +
-                                   (par.outer_boundary - par.inner_boundary) /
-                                       CCTK_REAL{2.0},
-                               CCTK_REAL{0.0}, CCTK_REAL{0.0}};
+    std::uniform_real_distribution<CCTK_REAL> r_dist{0.0, r1};
+    const auto sample_global{[&]() {
+      const CCTK_REAL r{r_dist(engine)};
+      const svec_t dir{UnitTests::random_direction(engine)};
+      return svec_t{r * dir(0), r * dir(1), r * dir(2)};
+    }};
+    all_pass = UnitTests::check_global_roundtrips(
+                   "Cubed sphere", repetitions, r1, sample_global, l2g, g2l) &&
+               all_pass;
+  }
+
+  all_pass =
+      UnitTests::check_local_roundtrips("Cubed sphere", nominal, boxes,
+                                        repetitions, engine, r1, l2g, g2l) &&
+      all_pass;
+
+  {
+    const svec_t global_coords{r0 + (r1 - r0) / CCTK_REAL{2.0}, CCTK_REAL{0.0},
+                               CCTK_REAL{0.0}};
     const auto owner{get_owner_patch(par, global_coords)};
 
     if (owner != PatchPiece::plus_x) {
-      CCTK_VINFO(
-          "Patch owner test failed. Expected owner patch %i but got patch %i",
-          static_cast<int>(PatchPiece::plus_x), static_cast<int>(owner));
+      CCTK_VINFO("Cubed sphere: patch owner test \033[1;31mFAILED\033[0m. "
+                 "Expected owner patch %i but got patch %i",
+                 static_cast<int>(PatchPiece::plus_x), static_cast<int>(owner));
       all_pass = false;
     }
   }
+
+  // The cube patch is the identity map.
+  for (std::size_t rep = 0; rep < repetitions; ++rep) {
+    const svec_t l{UnitTests::sample(engine, boxes.at(cube))};
+    const svec_t g{local2global(par, cube, l)};
+    if (!near(g, l, r1)) {
+      CCTK_VINFO("Cubed sphere: cube identity check \033[1;31mFAILED\033[0m. "
+                 "Local (%.16f, %.16f, %.16f) -> global (%.16f, %.16f, %.16f)",
+                 l(0), l(1), l(2), g(0), g(1), g(2));
+      all_pass = false;
+    }
+  }
+
+  // Each shell blends the flat cube face at c = -1 (distance r0 from the
+  // origin along its axis) into the sphere r = r1 at c = 1, where the angular
+  // coordinates are gnomonic (equidistant in tan).
+  const auto axis{[cube](int q) { return UnitTests::shell_axis(q, cube + 1); }};
+  const auto expected{
+      [&](const svec_t &n, const svec_t &A, const svec_t &B, const svec_t &l) {
+        using std::sqrt;
+        const CCTK_REAL a{l(0)};
+        const CCTK_REAL b{l(1)};
+        const CCTK_REAL c{l(2)};
+        const CCTK_REAL s{
+            ((1 - c) * r0 + (1 + c) * r1) /
+            (sqrt(CCTK_REAL{2}) * sqrt(2 + (a * a + b * b) * (1 + c)))};
+        svec_t g{0.0, 0.0, 0.0};
+        for (int d = 0; d < dim; ++d) {
+          g(d) = s * (n(d) + a * A(d) + b * B(d));
+        }
+        return g;
+      }};
+  all_pass = UnitTests::check_shell_map("Cubed sphere", nominal, shells, boxes,
+                                        repetitions, engine, r1, l2g, axis,
+                                        expected) &&
+             all_pass;
+
+  const auto sample_local{
+      [&](int p) { return UnitTests::sample(engine, boxes.at(p)); }};
+  const auto step_size{[&](int p, const svec_t &, const svec_t &g0, int m) {
+    if (p == cube) {
+      return r0;
+    }
+    return m == 2 ? 2 * UnitTests::norm(g0) / (r1 - r0) : CCTK_REAL{1};
+  }};
+  all_pass = UnitTests::check_jacobians("Cubed sphere", npatches, repetitions,
+                                        r1, l2g, d2, sample_local, step_size) &&
+             all_pass;
 
   return all_pass;
 }

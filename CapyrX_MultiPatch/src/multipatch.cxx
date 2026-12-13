@@ -737,8 +737,7 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
     // Make sure the patch sizes will produce mathematicall well defined
     // coordinate transformations
     const auto cubed_sphere_radius_condition{
-        outer_boundary_radius > 4.0 * inner_boundary_radius ||
-        ((outer_boundary_radius - 4.0 * inner_boundary_radius) < 1.0e-8)};
+        outer_boundary_radius - 4.0 * inner_boundary_radius > -1.0e-8};
 
     if (!cubed_sphere_radius_condition) {
       CCTK_VERROR("When using the \"Cubed sphere\" patch system, please make "
@@ -770,6 +769,31 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
                   "%d. Increase the patch overlap to at least %d",
                   patch_overlap, interpolation_order_param_val,
                   required_overlap);
+    }
+  } else if (CCTK_Equals(patch_system, "Thornburg06")) {
+    const auto interpolation_order_param_ptr =
+        CCTK_ParameterGet("interpolation_order", "CarpetX", nullptr);
+    if (interpolation_order_param_ptr == nullptr) {
+      CCTK_ERROR("Unable to read parameter interpolation_order from CarpetX");
+    }
+    const auto interpolation_order_param_val =
+        *static_cast<const CCTK_INT *>(interpolation_order_param_ptr);
+
+    // Measured, not derived: with ghost widths 2-4 and 16-40 angular cells,
+    // this overlap kept every interpatch stencil inside the donor's interior.
+    using std::ceil;
+    const auto suggested_overlap{
+        interpolation_order_param_val <= 1
+            ? CCTK_INT{0}
+            : static_cast<CCTK_INT>(ceil(interpolation_order_param_val / 2.0))};
+    if (patch_overlap < suggested_overlap) {
+      CCTK_VWARN(CCTK_WARN_ALERT,
+                 "patch_overlap = %d may be too small for the \"Thornburg06\" "
+                 "patch system at interpolation order %d. If it is, the run "
+                 "aborts at the first interpatch SYNC with \"Interpolation "
+                 "anchor is not allowed\". patch_overlap >= %d avoids this.",
+                 int(patch_overlap), int(interpolation_order_param_val),
+                 int(suggested_overlap));
     }
   } else if (CCTK_Equals(patch_system, "Llama")) {
     // Faithful Llama uses a dual-evolved interior overlap (Llama's

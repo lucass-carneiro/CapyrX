@@ -1,3 +1,8 @@
+# Cubed sphere at interpolation order 0, where the interpatch SYNC copies each
+# donor's two-digit colour marker intact, so the colour field shows which
+# region of which patch filled every ghost. cubed_sphere_overlap.par covers the
+# interpolation error at order 3.
+
 ActiveThorns = "
     CarpetX
     IOUtil

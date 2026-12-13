@@ -3,6 +3,8 @@
 # With dissipation
 # With NewRadX boundaries
 # With overlap
+# ghost_size = 3 fits the 7-point Kreiss-Oliger stencil and prolongation order
+# 5; the other WaveToy tests need only 2 for their 5-point derivatives.
 
 ActiveThorns = "
     BoxInBox

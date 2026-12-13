@@ -563,8 +563,9 @@ extern "C" void CapyrX_TestMultiPatch_write_color(CCTK_ARGUMENTS) {
   // multipatch.cxx).
   const auto patch_overlap_param_ptr =
       CCTK_ParameterGet("patch_overlap", "CapyrX_MultiPatch", nullptr);
-  if (patch_overlap_param_ptr == nullptr)
+  if (patch_overlap_param_ptr == nullptr) {
     CCTK_ERROR("Unable to read parameter patch_overlap from CapyrX_MultiPatch");
+  }
   const auto patch_overlap =
       *static_cast<const CCTK_INT *>(patch_overlap_param_ptr);
 
@@ -577,9 +578,10 @@ extern "C" void CapyrX_TestMultiPatch_write_color(CCTK_ARGUMENTS) {
   Loop::vect<int, Loop::dim> lo_threshold, hi_threshold;
   {
     std::array<CCTK_INT, 2 * Loop::dim> is_interpatch_face{};
-    if (CCTK_IsFunctionAliased("MultiPatch_GetBoundarySpecification2"))
+    if (CCTK_IsFunctionAliased("MultiPatch_GetBoundarySpecification2")) {
       MultiPatch_GetBoundarySpecification2(grid.patch, 2 * Loop::dim,
                                            is_interpatch_face.data());
+    }
 
     for (int d = 0; d < Loop::dim; ++d) {
       lo_threshold[d] = is_interpatch_face[2 * d + 0]
@@ -643,14 +645,14 @@ extern "C" void CapyrX_TestMultiPatch_write_color(CCTK_ARGUMENTS) {
 
 // The two outer-boundary diagnostics moved to CapyrX_TestOuterBC, and
 // activating that thorn is now the switch.  `run_outer_bc_tests` stays in this
-// thorn because 182 existing par files set it; without this check they would
+// thorn because existing par files set it; without this check they would
 // parse, run, and quietly produce no diagnostic output at all, which is the
 // worst of the three possible outcomes.  Refuse instead, by name, with the
 // line to add.
 extern "C" void CapyrX_TestMultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
   DECLARE_CCTK_PARAMETERS;
 
-  if (run_outer_bc_tests && !CCTK_IsThornActive("CapyrX_TestOuterBC"))
+  if (run_outer_bc_tests && !CCTK_IsThornActive("CapyrX_TestOuterBC")) {
     CCTK_VERROR(
         "CapyrX_TestMultiPatch::run_outer_bc_tests is set, but thorn "
         "CapyrX_TestOuterBC is not active. The NaN-injection and smooth-field "
@@ -664,6 +666,7 @@ extern "C" void CapyrX_TestMultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
         "and rename CapyrX_TestMultiPatch::{nan_injection_mode,smooth_field,"
         "smooth_sentinel} to CapyrX_TestOuterBC::... if this parameter file "
         "sets them.");
+  }
 }
 
 } // namespace CapyrX::TestMultiPatch

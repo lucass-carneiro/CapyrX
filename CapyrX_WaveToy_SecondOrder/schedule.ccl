@@ -2,6 +2,12 @@
 
 STORAGE: state rhs energy error
 
+SCHEDULE CapyrX_WaveToy_SecondOrder_ParamCheck AT paramcheck
+{
+  LANG: C
+  OPTIONS: meta
+} "Check parameters"
+
 # Sync
 SCHEDULE CapyrX_WaveToy_SecondOrder_Sync IN ODESolvers_PostStep
 {

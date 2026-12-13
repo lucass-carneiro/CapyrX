@@ -666,8 +666,4 @@ extern "C" void CapyrX_TestMultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
         "sets them.");
 }
 
-extern "C" void CapyrX_TestMultiPatch_sync(CCTK_ARGUMENTS) {
-  // Do nothing
-}
-
 } // namespace CapyrX::TestMultiPatch

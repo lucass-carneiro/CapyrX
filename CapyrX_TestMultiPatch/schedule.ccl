@@ -43,7 +43,7 @@ SCHEDULE CapyrX_TestMultiPatch_write_test_data IN CapyrX_TestMultiPatch_InterpEr
   SYNC: test_data
 } "Fill test data"
 
-SCHEDULE CapyrX_TestMultiPatch_compute_interp_error IN CapyrX_TestMultiPatch_InterpError AFTER CapyrX_TestMultiPatch_sync
+SCHEDULE CapyrX_TestMultiPatch_compute_interp_error IN CapyrX_TestMultiPatch_InterpError AFTER CapyrX_TestMultiPatch_write_test_data
 {
   LANG: C
   READS: test_data(everywhere) CoordinatesX::vertex_coords(everywhere)

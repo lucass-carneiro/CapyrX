@@ -36,14 +36,14 @@
 # `recvbuf.size() != (nvars+1)*npoints` check after the Alltoallv) needs ONE
 # AMReX box per patch, and none of the three colour pars produces that at
 # nranks > 1: CarpetX::refine_grid_layout (default yes) re-chops each patch's
-# box until there is one per rank, and a par file's own
-# CarpetX::amrex_parameters = "amr.refine_grid_layout=0" does NOT override the
-# parameter CarpetX sets itself -- it is inert. Therefore:
+# box until there is one per rank. Therefore:
 #
-#   * DO NOT add `CarpetX::refine_grid_layout = no` to any multi-rank cell.
-#     That one keyword is the reproducer for the upstream bug, so a cell
-#     carrying it is a regression test for that bug, not a cell of this
-#     battery. Such a cell is REFUSED below rather than run.
+#   * DO NOT add `CarpetX::refine_grid_layout = no` (or
+#     `amr.refine_grid_layout=0` through CarpetX::amrex_parameters) to any
+#     multi-rank cell. That one setting is the reproducer for the upstream
+#     bug, so a cell carrying it is a regression test for that bug, not a
+#     cell of this battery. A cell carrying the CarpetX keyword is REFUSED
+#     below rather than run; the amrex_parameters form is not detected.
 #   * A cell's box layout is READ OUT OF ITS LOG ("level L: N boxes", one line
 #     per patch per regrid) and printed in the summary. It is never asserted
 #     from the par file -- asserting it from the par file is what made the
@@ -604,8 +604,8 @@ derive_par() {  # derive_par <id> <base-par> <slave> -> echoes the par path
 
 # A cell carrying CarpetX::refine_grid_layout = no at more than one rank is the
 # upstream Alltoallv bug's reproducer, not a cell of this battery. (The
-# amrex_parameters form of the same key is inert and is deliberately NOT matched
-# here.)
+# amrex_parameters form, amr.refine_grid_layout=0, has the same effect but is
+# not matched here.)
 forces_one_box() {  # forces_one_box <par-path> -> 0 if it disables refine_grid_layout
   grep -Eiq '^[[:space:]]*CarpetX::refine_grid_layout[[:space:]]*=[[:space:]]*"?(no|false|0)"?' "$1"
 }

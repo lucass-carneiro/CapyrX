@@ -1,5 +1,5 @@
 # The harness compares only file extensions that some test.ccl declares: tsv
-# (CarpetX 1-D lines, norms, PunctureTracker, Multipole) and gp
+# (CarpetX 1-D lines, PunctureTracker, Multipole) and gp
 # (AHFinderDirect BH_diagnostics).
 EXTENSIONS tsv gp
 
@@ -7,4 +7,14 @@ ABSTOL 1e-10
 
 # Psi4 in the wedges and its multipoles are 1e-12 to 1e-6, far below the
 # default absolute tolerance, which would leave them effectively unchecked.
-ABSTOL 1e-18 psi4
+# These tolerances sit 5 to 40 times above the differences between compilers
+# (-O2 -march=broadwell vs -O3 -march=x86-64-v3 -ffp-contract=fast).
+ABSTOL 1e-15 mp_psi4
+ABSTOL 1e-13 nppsi4r_group\.it0000(00\.[yz]|08|16)
+RELTOL 1e-8  nppsi4r_group\.it0000(00\.[yz]|08|16)
+
+# At iteration 0 the level-0 points next to the punctures hold psi4 that
+# cancels to roundoff of terms near 1e14, which varies by about 0.04 between
+# compilers.
+ABSTOL 1e-1 nppsi4r_group\.it000000\.x
+RELTOL 1e-8 nppsi4r_group\.it000000\.x

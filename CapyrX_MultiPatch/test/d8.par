@@ -93,7 +93,7 @@ ActiveThorns = "
 Cactus::cctk_show_schedule       = yes
 Cactus::presync_mode             = "mixed-error"
 CarpetX::verbose                 = $verbose
-CarpetX::poison_undefined_values = no
+CarpetX::poison_undefined_values = yes
 CarpetX::restrict_during_sync    = no
 
 Cactus::terminate   = "iteration"
@@ -232,6 +232,9 @@ CanudaX_BSSNMoL::make_aa_tracefree = yes
 CanudaX_BSSNMoL::reset_dethh       = yes
 
 CanudaX_BSSNMoL::boundary_conditions            = "radiative"
+# The constraints are not written: their maxloc ties between the mirror-symmetric
+# punctures, and roundoff decides which one wins. They are computed so that
+# poisoning catches any undefined point they read.
 CanudaX_BSSNMoL::calculate_constraints          = yes
 CanudaX_BSSNMoL::stress_energy_state            = no
 CanudaX_BSSNMoL::calculate_constraints_every    = $every
@@ -350,11 +353,6 @@ IO::out_zline_y = 0.3
 
 CarpetX::out_performance = no
 CarpetX::out_metadata    = no
-
-CarpetX::out_norm_omit_unstable = no
-CarpetX::out_norm_vars          = "
-  CanudaX_BSSNMoL::ham
-"
 
 # ham is not on the 1-D lines: it is never synchronised or prolongated, so its
 # ghost points at refinement boundaries hold whatever the memory contained.

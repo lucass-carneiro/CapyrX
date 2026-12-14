@@ -1,0 +1,368 @@
+# Regression test for the D8 production binary black hole: an equal-mass,
+# quasi-circular BBH at separation 8 M on the Llama patch system with
+# cube-only mesh refinement, evolved with CanudaX_BSSNMoL.
+#
+# Every numerical setting of the production parfile is kept: Llama with
+# patch_overlap = 3, interpolation order 4 and ghost width 4, 6th-order
+# derivatives with advection stencils, order-7 Kreiss-Oliger dissipation with
+# the angular/radial strengths of the wedges, radiative BC, ddf prolongation of
+# order 5, BoxInBox regions tracked by PunctureTracker, the SSL lapse and the
+# Gamma-driver shift, NP_order 6, AHFinderDirect through the CarpetX
+# interpolator and Multipole Psi4 extraction.
+#
+# Only the size is reduced, to fit a few minutes on two cores:
+# - h_cartesian = h_radial = 1 instead of 0.96, 8 angular cells instead of 40,
+#   6 levels instead of 7, every refinement box 12 cells in half-width.
+# - The level-1 boxes stay 10 cells clear of the cube faces. The wedges draw
+#   their interpatch ghosts from up to patch_overlap + ghost_size = 7 cells
+#   inside the cube, and refined data there aborts the run.
+# - Nested boxes are 6 coarse cells apart. With 3, order-5 prolongation into
+#   the fine ghosts reads undefined coarse points and the evolution produces
+#   NaNs after one step.
+# - The cube's interpatch ghosts reach radius sqrt(3) * (R + 7 h) = 46.8, so the
+#   outer sphere sits at 53.
+# - TwoPunctures takes the bare masses that its mass search finds for ADM
+#   masses 0.5, and sets up the grid by Taylor expansion. Both only make the
+#   initial data cheaper to compute.
+# - Regridding and every diagnostic run every 8 iterations, over 16
+#   iterations.
+#
+# The 1-D lines are at patch-local offsets 0.3, which round to the nearest
+# grid line: the coordinate axes on cube level 0 (through the punctures), lines
+# up to 0.5 off them on the refined levels, and off-centre angular lines in the
+# wedges, whose interpatch ghosts fall between donor points.
+
+$itlast = 16
+
+$R      = 20.0
+$rf     = 53.0
+$nr     = 33
+$N_cube = 40
+$na     = 8
+
+$h_cartesian = 2.0 * $R / $N_cube
+$h_radial    = ($rf - $R) / $nr
+
+$nlevels = 6
+
+$dtfac = 0.45
+$dt    = $dtfac * $h_cartesian / 2**($nlevels - 1)
+
+$diss_eps     = 0.15
+$diss_eps_rl0 = 0.075
+$diss_c       = $diss_eps_rl0
+$diss_a       = $diss_eps_rl0 * $h_radial * $na / ($pi / 2)
+$diss_b       = $diss_a
+
+$eta_beta = 1.0
+
+$patch_overlap = 3
+$interp_order  = 4
+$interp_pars   = "order=4"
+$nghosts       = 4
+
+$every = 8
+
+$verbose = no
+
+$puncture_b  = 4.0
+$puncture_mp = 0.48236336281992465
+$puncture_mm = 0.48236336281992487
+$puncture_px = 0.00315
+$puncture_py = 0.112845
+
+ActiveThorns = "
+  ADMBaseX
+  AEILocalInterp
+  AHFinderDirect
+  BoxInBox
+  CarpetX
+  CanudaX_BSSNMoL
+  CanudaX_NPScalars
+  CapyrX_MultiPatch
+  CoordinatesX
+  IOUtil
+  Multipole
+  ODESolvers
+  PunctureTracker
+  SphericalSurface
+  TmunuBaseX
+  TwoPuncturesX
+"
+
+Cactus::cctk_show_schedule       = yes
+Cactus::presync_mode             = "mixed-error"
+CarpetX::verbose                 = $verbose
+CarpetX::poison_undefined_values = no
+CarpetX::restrict_during_sync    = no
+
+Cactus::terminate   = "iteration"
+Cactus::cctk_itlast = $itlast
+
+CapyrX_MultiPatch::verbose        = no
+CapyrX_MultiPatch::patch_system   = "Llama"
+CapyrX_MultiPatch::patch_overlap  = $patch_overlap
+CapyrX_MultiPatch::slave_overlap  = no
+
+CapyrX_MultiPatch::inner_boundary_radius = $R
+CapyrX_MultiPatch::outer_boundary_radius = $rf
+CapyrX_MultiPatch::angular_cells         = $na
+CapyrX_MultiPatch::radial_cells          = $nr
+CapyrX_MultiPatch::cartesian_ncells_i    = $N_cube
+CapyrX_MultiPatch::cartesian_ncells_j    = $N_cube
+CapyrX_MultiPatch::cartesian_ncells_k    = $N_cube
+
+CarpetX::ghost_size          = $nghosts
+CarpetX::interpolation_order = $interp_order
+
+CarpetX::max_tile_size_x = 102400000
+CarpetX::max_tile_size_y = 8
+CarpetX::max_tile_size_z = 8
+
+CarpetX::blocking_factor_x = 2
+CarpetX::blocking_factor_y = 2
+CarpetX::blocking_factor_z = 2
+
+# Small enough that each of 2 processes owns a level-0 box of every patch
+CarpetX::max_grid_size_x = 32
+CarpetX::max_grid_size_y = 32
+CarpetX::max_grid_size_z = 32
+
+CarpetX::refine_grid_layout = yes
+
+CarpetX::boundary_x       = "linear extrapolation"
+CarpetX::boundary_y       = "linear extrapolation"
+CarpetX::boundary_z       = "linear extrapolation"
+CarpetX::boundary_upper_x = "linear extrapolation"
+CarpetX::boundary_upper_y = "linear extrapolation"
+CarpetX::boundary_upper_z = "linear extrapolation"
+
+CarpetX::prolongation_type  = "ddf"
+CarpetX::prolongation_order = 5
+
+CarpetX::max_num_levels         = $nlevels
+CarpetX::regrid_every           = $every
+CarpetX::regrid_error_threshold = 0.9
+
+BoxInBox::num_regions  = 2
+
+BoxInBox::shape_1      = "cube"
+BoxInBox::num_levels_1 = $nlevels
+BoxInBox::position_x_1 = $puncture_b
+BoxInBox::radius_1     = [-1.0, 6.0, 3.0, 1.5, 0.75, 0.375]
+
+BoxInBox::shape_2      = "cube"
+BoxInBox::num_levels_2 = $nlevels
+BoxInBox::position_x_2 = -$puncture_b
+BoxInBox::radius_2     = [-1.0, 6.0, 3.0, 1.5, 0.75, 0.375]
+
+ADMBaseX::initial_data  = "TwoPunctures"
+ADMBaseX::initial_lapse = "W"
+
+TwoPuncturesX::par_b = $puncture_b
+
+TwoPuncturesX::give_bare_mass = yes
+TwoPuncturesX::par_m_plus     = $puncture_mp
+TwoPuncturesX::par_m_minus    = $puncture_mm
+
+TwoPuncturesX::par_P_plus [0] = -$puncture_px
+TwoPuncturesX::par_P_plus [1] = $puncture_py
+TwoPuncturesX::par_P_plus [2] = 0.0
+
+TwoPuncturesX::par_P_minus[0] = $puncture_px
+TwoPuncturesX::par_P_minus[1] = -$puncture_py
+TwoPuncturesX::par_P_minus[2] = 0.0
+
+TwoPuncturesX::par_S_plus [0] = 0.0
+TwoPuncturesX::par_S_plus [1] = 0.0
+TwoPuncturesX::par_S_plus [2] = 0.0
+
+TwoPuncturesX::par_S_minus[0] = 0.0
+TwoPuncturesX::par_S_minus[1] = 0.0
+TwoPuncturesX::par_S_minus[2] = 0.0
+
+TwoPuncturesX::grid_setup_method = "Taylor expansion"
+TwoPuncturesX::TP_epsilon        = 1.0e-6
+TwoPuncturesX::TP_Tiny           = 0.0
+TwoPuncturesX::npoints_A         = 30
+TwoPuncturesX::npoints_B         = 30
+TwoPuncturesX::npoints_phi       = 16
+TwoPuncturesX::Newton_maxit      = 5
+TwoPuncturesX::Newton_tol        = 1.0e-10
+TwoPuncturesX::keep_u_around     = yes
+TwoPuncturesX::verbose           = $verbose
+
+CarpetX::timestep_choice = "timestep"
+CarpetX::timestep        = $dt
+ODESolvers::verbose      = $verbose
+ODESolvers::method       = "RK4"
+
+CanudaX_BSSNMoL::impose_floors_at_initial = yes
+CanudaX_BSSNMoL::conf_fac_floor           = 1.0d-04
+CanudaX_BSSNMoL::lapse_floor              = 1.0d-08
+CanudaX_BSSNMoL::precollapsed_lapse       = no
+CanudaX_BSSNMoL::rescale_shift_initial    = no
+
+CanudaX_BSSNMoL::slicing_condition = "SSL"
+CanudaX_BSSNMoL::ssl_amp           = 0.6
+CanudaX_BSSNMoL::ssl_sigma         = 20.0
+CanudaX_BSSNMoL::zeta_alpha        = 1
+CanudaX_BSSNMoL::kappa_alpha       = 2.0
+
+CanudaX_BSSNMoL::zeta_beta      = 1
+CanudaX_BSSNMoL::beta_Alp       = 0
+CanudaX_BSSNMoL::beta_Gamma     = 0.75
+CanudaX_BSSNMoL::eta_beta       = $eta_beta
+CanudaX_BSSNMoL::eta_transition = no
+
+CanudaX_BSSNMoL::chi_gamma = 0.0
+
+CanudaX_BSSNMoL::derivs_order           = 6
+CanudaX_BSSNMoL::use_advection_stencils = yes
+
+CanudaX_BSSNMoL::add_KO_dissipation     = yes
+CanudaX_BSSNMoL::diss_order             = 7
+CanudaX_BSSNMoL::diss_eps               = $diss_eps
+CanudaX_BSSNMoL::diss_eps_a             = $diss_a
+CanudaX_BSSNMoL::diss_eps_b             = $diss_b
+CanudaX_BSSNMoL::diss_eps_c             = $diss_c
+CanudaX_BSSNMoL::diss_max_step_damping  = 1.0
+
+CanudaX_BSSNMoL::make_aa_tracefree = yes
+CanudaX_BSSNMoL::reset_dethh       = yes
+
+CanudaX_BSSNMoL::boundary_conditions            = "radiative"
+CanudaX_BSSNMoL::calculate_constraints          = yes
+CanudaX_BSSNMoL::stress_energy_state            = no
+CanudaX_BSSNMoL::calculate_constraints_every    = $every
+
+CanudaX_BSSNMoL::compute_gauge_time_derivatives = no
+
+SphericalSurface::nsurfaces = 5
+SphericalSurface::maxntheta = 66
+SphericalSurface::maxnphi   = 124
+SphericalSurface::verbose   = $verbose
+
+SphericalSurface::ntheta       [2] = 41
+SphericalSurface::nphi         [2] = 80
+SphericalSurface::nghoststheta [2] = 2
+SphericalSurface::nghostsphi   [2] = 2
+
+SphericalSurface::ntheta       [3] = 41
+SphericalSurface::nphi         [3] = 80
+SphericalSurface::nghoststheta [3] = 2
+SphericalSurface::nghostsphi   [3] = 2
+
+SphericalSurface::ntheta       [4] = 41
+SphericalSurface::nphi         [4] = 80
+SphericalSurface::nghoststheta [4] = 2
+SphericalSurface::nghostsphi   [4] = 2
+
+PunctureTracker::verbose       = $verbose
+PunctureTracker::track_boxes   = yes
+PunctureTracker::interp_order  = $interp_order
+PunctureTracker::track     [0] = yes
+PunctureTracker::initial_x [0] = $puncture_b
+PunctureTracker::track     [1] = yes
+PunctureTracker::initial_x [1] = -$puncture_b
+
+AHFinderDirect::N_horizons                               = 3
+AHFinderDirect::find_every                               = $every
+AHFinderDirect::output_h_every                           = 0
+AHFinderDirect::verbose_level                            = "physics details"
+AHFinderDirect::output_BH_diagnostics                    = "true"
+AHFinderDirect::run_at_CCTK_POST_RECOVER_VARIABLES       = no
+
+AHFinderDirect::max_Newton_iterations__initial           = 50
+AHFinderDirect::max_Newton_iterations__subsequent        = 50
+AHFinderDirect::max_allowable_Theta_growth_iterations    = 10
+AHFinderDirect::max_allowable_Theta_nonshrink_iterations = 10
+AHFinderDirect::geometry_interpolator_name               = "CarpetX"
+AHFinderDirect::geometry_interpolator_pars               = $interp_pars
+AHFinderDirect::surface_interpolator_name                = "Lagrange polynomial interpolation"
+AHFinderDirect::surface_interpolator_pars                = $interp_pars
+
+AHFinderDirect::move_origins = yes
+
+AHFinderDirect::origin_x                             [1] = $puncture_b
+AHFinderDirect::initial_guess__coord_sphere__x_center[1] = $puncture_b
+AHFinderDirect::initial_guess__coord_sphere__radius  [1] = 0.6
+AHFinderDirect::which_surface_to_store_info          [1] = 2
+AHFinderDirect::set_mask_for_individual_horizon      [1] = no
+AHFinderDirect::reset_horizon_after_not_finding      [1] = no
+AHFinderDirect::track_origin_from_grid_scalar        [1] = yes
+AHFinderDirect::track_origin_source_x                [1] = "PunctureTracker::pt_loc_x[0]"
+AHFinderDirect::track_origin_source_y                [1] = "PunctureTracker::pt_loc_y[0]"
+AHFinderDirect::track_origin_source_z                [1] = "PunctureTracker::pt_loc_z[0]"
+AHFinderDirect::max_allowable_horizon_radius         [1] = 3
+
+AHFinderDirect::origin_x                             [2] = -$puncture_b
+AHFinderDirect::initial_guess__coord_sphere__x_center[2] = -$puncture_b
+AHFinderDirect::initial_guess__coord_sphere__radius  [2] = 0.6
+AHFinderDirect::which_surface_to_store_info          [2] = 3
+AHFinderDirect::set_mask_for_individual_horizon      [2] = no
+AHFinderDirect::reset_horizon_after_not_finding      [2] = no
+AHFinderDirect::track_origin_from_grid_scalar        [2] = yes
+AHFinderDirect::track_origin_source_x                [2] = "PunctureTracker::pt_loc_x[1]"
+AHFinderDirect::track_origin_source_y                [2] = "PunctureTracker::pt_loc_y[1]"
+AHFinderDirect::track_origin_source_z                [2] = "PunctureTracker::pt_loc_z[1]"
+AHFinderDirect::max_allowable_horizon_radius         [2] = 3
+
+AHFinderDirect::origin_x                             [3] = 0
+AHFinderDirect::find_after_individual_time           [3] = 400.0
+AHFinderDirect::initial_guess__coord_sphere__x_center[3] = 0
+AHFinderDirect::initial_guess__coord_sphere__radius  [3] = 1.0
+AHFinderDirect::which_surface_to_store_info          [3] = 4
+AHFinderDirect::set_mask_for_individual_horizon      [3] = no
+AHFinderDirect::max_allowable_horizon_radius         [3] = 6
+
+CanudaX_NPScalars::NP_order           = 6
+CanudaX_NPScalars::calculate_NP_every = $every
+
+# Both radii lie in the wedges (beyond the cube corner at sqrt(3) * R = 34.6)
+Multipole::verbose   = $verbose
+Multipole::nradii    = 2
+Multipole::radius[0] = 40.0
+Multipole::radius[1] = 48.0
+Multipole::ntheta    = 120
+Multipole::nphi      = 240
+
+Multipole::variables = "
+  CanudaX_NPScalars::psi4re{sw=-2 cmplx='CanudaX_NPScalars::psi4im' name='psi4'}
+"
+
+Multipole::out_every         = $every
+Multipole::l_max             = 4
+Multipole::interpolator_pars = $interp_pars
+Multipole::output_tsv        = yes
+Multipole::output_hdf5       = no
+
+IO::out_dir       = $parfile
+IO::out_every     = $every
+IO::parfile_write = no
+
+IO::out_xline_y = 0.3
+IO::out_xline_z = 0.3
+IO::out_yline_x = 0.3
+IO::out_yline_z = 0.3
+IO::out_zline_x = 0.3
+IO::out_zline_y = 0.3
+
+CarpetX::out_performance = no
+CarpetX::out_metadata    = no
+
+CarpetX::out_norm_omit_unstable = no
+CarpetX::out_norm_vars          = "
+  CanudaX_BSSNMoL::ham
+"
+
+# ham is not on the 1-D lines: it is never synchronised or prolongated, so its
+# ghost points at refinement boundaries hold whatever the memory contained.
+CarpetX::out_tsv_vars = "
+  PunctureTracker::pt_loc
+  PunctureTracker::pt_vel
+  CoordinatesX::vertex_coords
+  CanudaX_BSSNMoL::alpha
+  CanudaX_BSSNMoL::conf_fac
+  CanudaX_NPScalars::NPPsi4R_group
+"

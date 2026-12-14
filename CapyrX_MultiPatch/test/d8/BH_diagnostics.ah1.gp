@@ -1,0 +1,45 @@
+# apparent horizon 1/3
+#
+# column  1 = cctk_iteration
+# column  2 = cctk_time
+# column  3 = centroid_x
+# column  4 = centroid_y
+# column  5 = centroid_z
+# column  6 = min radius
+# column  7 = max radius
+# column  8 = mean radius
+# column  9 = quadrupole_xx
+# column 10 = quadrupole_xy
+# column 11 = quadrupole_xz
+# column 12 = quadrupole_yy
+# column 13 = quadrupole_yz
+# column 14 = quadrupole_zz
+# column 15 = min x
+# column 16 = max x
+# column 17 = min y
+# column 18 = max y
+# column 19 = min z
+# column 20 = max z
+# column 21 = xy-plane circumference
+# column 22 = xz-plane circumference
+# column 23 = yz-plane circumference
+# column 24 = ratio of xz/xy-plane circumferences
+# column 25 = ratio of yz/xy-plane circumferences
+# column 26 = area
+# column 27 = m_irreducible
+# column 28 = areal radius
+# column 29 = expansion Theta_(l)
+# column 30 = inner expansion Theta_(n)
+# column 31 = product of the expansions
+# column 32 = mean curvature
+# column 33 = gradient of the areal radius
+# column 34 = gradient of the expansion Theta_(l)
+# column 35 = gradient of the inner expansion Theta_(n)
+# column 36 = gradient of the product of the expansions
+# column 37 = gradient of the mean curvature
+# column 38 = minimum  of the mean curvature
+# column 39 = maximum  of the mean curvature
+# column 40 = integral of the mean curvature
+0	0.000	3.999991	-0.002044	0.000000	0.2261553210	0.2385683010	0.2323273456	0.01798912710	-7.428136776e-07	-3.533739724e-17	0.01800638688	5.979123679e-18	0.01798892584	3.768242810	4.232513966	-0.2385564303	0.2261559697	-0.2321405435	0.2321405435	6.284625385	6.282458643	6.284508297	0.9996552315	0.9999813693	12.56710239	0.5000145579	1.000029116	-5.674242147e-16	0.001383561114	1.904390480e-16	-0.0006917805568	0.000000000	0.000000000	0.000000000	0.000000000	0.000000000	-0.07645385634	0.08075159758	-0.008716780419
+8	0.113	3.999988	-0.001961	-0.000000	0.2323508875	0.2451727452	0.2387281871	0.01899551792	-7.165140184e-07	-2.120380149e-16	0.01901008285	-2.114152071e-18	0.01899525381	3.761790428	4.239015098	-0.2451485153	0.2323656381	-0.2386186213	0.2386186213	6.284246091	6.281160598	6.284132680	0.9995090115	0.9999819531	12.56634085	0.4999994079	0.9999988158	-5.289240358e-12	-0.05092621147	6.278534169e-13	0.02546310573	0.000000000	0.000000000	0.000000000	0.000000000	0.000000000	-0.05227723492	0.1092067170	0.3193000290
+16	0.225	3.999972	-0.001439	-0.000000	0.2390743613	0.2515685614	0.2452560845	0.02004877158	-4.732657290e-07	-3.180762275e-16	0.02006342958	1.138761878e-17	0.02004856321	3.755281555	4.245544820	-0.2513009588	0.2393332235	-0.2451387291	0.2451387291	6.283834433	6.280936797	6.283701717	0.9995388744	0.9999788796	12.56556504	0.4999839733	0.9999679466	-2.812809907e-13	-0.1033623830	1.478930935e-15	0.05168119149	0.000000000	0.000000000	0.000000000	0.000000000	0.000000000	-0.02817389177	0.1376977735	0.6477039802

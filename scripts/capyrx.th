@@ -206,7 +206,23 @@ CarpetX/WaveToyX
 !REPO_BRANCH = dev
 !REPO_PATH   = $2
 !CHECKOUT    =
+SpacetimeX/AHFinderDirect
+SpacetimeX/Multipole
 SpacetimeX/NewRadX
+SpacetimeX/PunctureTracker
+SpacetimeX/SphericalSurface
+SpacetimeX/TwoPuncturesX
+
+
+# CanudaX thorns
+!TARGET      = $ARR
+!TYPE        = git
+!URL         = https://bitbucket.org/canuda/canudax.git
+!REPO_BRANCH = feature/MultiPatch
+!REPO_PATH   = $2
+!CHECKOUT    =
+CanudaX/CanudaX_BSSNMoL
+CanudaX/CanudaX_NPScalars
 
 
 # CapyrX thorns

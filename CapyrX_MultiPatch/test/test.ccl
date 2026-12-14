@@ -1,0 +1,10 @@
+# The harness compares only file extensions that some test.ccl declares: tsv
+# (CarpetX 1-D lines, norms, PunctureTracker, Multipole) and gp
+# (AHFinderDirect BH_diagnostics).
+EXTENSIONS tsv gp
+
+ABSTOL 1e-10
+
+# Psi4 in the wedges and its multipoles are 1e-12 to 1e-6, far below the
+# default absolute tolerance, which would leave them effectively unchecked.
+ABSTOL 1e-18 psi4

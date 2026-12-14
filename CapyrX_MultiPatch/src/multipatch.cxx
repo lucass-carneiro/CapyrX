@@ -235,8 +235,8 @@ extern "C" void MultiPatch1_GlobalToLocal2(
 
   case PatchSystems::llama: {
     global2local_kernel<PatchSystems::llama>(npoints, globalsx, globalsy,
-                                             globalsz, patches, localsx, localsy,
-                                             localsz);
+                                             globalsz, patches, localsx,
+                                             localsy, localsz);
     break;
   }
 
@@ -600,9 +600,9 @@ static inline void coordinate_setup_kernel(cGH *cctkGH, PatchParameters par) {
     static const bool log_donors = std::getenv("CAPYRX_LOG_DONORS") != nullptr;
     if (log_donors) {
       grid.loop_bnd<0, 0, 0>(grid.nghostzones, [&](const Loop::PointDesc &p) {
-        std::cerr << "BASEGRID_COORD patch=" << p.patch
-                  << " level=" << p.level << " component=" << p.component
-                  << " I=(" << p.I[0] << "," << p.I[1] << "," << p.I[2] << ")"
+        std::cerr << "BASEGRID_COORD patch=" << p.patch << " level=" << p.level
+                  << " component=" << p.component << " I=(" << p.I[0] << ","
+                  << p.I[1] << "," << p.I[2] << ")"
                   << " x=" << std::setprecision(17) << vcoordx(p.I)
                   << " y=" << vcoordy(p.I) << " z=" << vcoordz(p.I) << "\n";
       });
@@ -797,26 +797,15 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
     }
   } else if (CCTK_Equals(patch_system, "Llama")) {
     // Faithful Llama uses a dual-evolved interior overlap (Llama's
-    // additional_overlap_size = ceil(order/2); e.g. 2 at order 4, 3 at order 5),
-    // NOT zero overlap, so every interpatch ghost lands in the donor patch's
-    // evolved interior. The overlap width is checked against ceil(order/2) below
-    // (after the order is read), mirroring the cubed_sphere rule. slave_overlap
-    // must stay off: Llama dual-evolves the band, it does not slave it.
+    // additional_overlap_size = ceil(order/2); e.g. 2 at order 4, 3 at order
+    // 5), NOT zero overlap, so every interpatch ghost lands in the donor
+    // patch's evolved interior. The overlap width is checked against
+    // ceil(order/2) below (after the order is read), mirroring the cubed_sphere
+    // rule. slave_overlap must stay off: Llama dual-evolves the band, it does
+    // not slave it.
     if (slave_overlap) {
       CCTK_ERROR("The \"Llama\" patch system requires slave_overlap = no; it "
                  "dual-evolves its overlap band, it does not slave it.");
-    }
-
-    // The cube corner sits at radius sqrt(3)*R; it must fit inside the outer
-    // sphere (R = inner_boundary_radius). This is the Llama bound, not the
-    // cubed_sphere outer >= 4*inner condition.
-    using std::sqrt;
-    const auto cube_corner_radius{sqrt(CCTK_REAL{3.0}) * inner_boundary_radius};
-    if (cube_corner_radius >= outer_boundary_radius) {
-      CCTK_VERROR("The \"Llama\" patch system requires sqrt(3)*"
-                  "inner_boundary_radius < outer_boundary_radius so the cube "
-                  "corner (r = %g) fits inside the outer sphere (r = %g).",
-                  double(cube_corner_radius), double(outer_boundary_radius));
     }
 
     // interpolation_order and ghost width are CarpetX parameters; read them the
@@ -840,13 +829,13 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
                   int(interpolation_order_param_val));
     }
 
-    // The evolved overlap band must be at least ceil(order/2) wide so a centered
-    // interpolation stencil for any interpatch ghost stays inside the donor
-    // patch's evolved interior (the condition Llama meets via
+    // The evolved overlap band must be at least ceil(order/2) wide so a
+    // centered interpolation stencil for any interpatch ghost stays inside the
+    // donor patch's evolved interior (the condition Llama meets via
     // additional_overlap_size). Same rule as the cubed_sphere branch above.
     using std::ceil;
-    const auto required_overlap = static_cast<CCTK_INT>(
-        ceil(interpolation_order_param_val / 2.0));
+    const auto required_overlap =
+        static_cast<CCTK_INT>(ceil(interpolation_order_param_val / 2.0));
     if (patch_overlap < required_overlap) {
       CCTK_VERROR("The \"Llama\" patch system requires patch_overlap >= %d "
                   "(ceil(interpolation_order/2) for order %d); got %d. The "
@@ -856,8 +845,8 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
                   int(patch_overlap));
     }
 
-    // ghost_size == -1 means "use ghost_size_{x,y,z}"; take the min of the three
-    // axis widths so a per-axis config cannot silently pass against -1.
+    // ghost_size == -1 means "use ghost_size_{x,y,z}"; take the min of the
+    // three axis widths so a per-axis config cannot silently pass against -1.
     const auto ghost_size_param_ptr =
         CCTK_ParameterGet("ghost_size", "CarpetX", nullptr);
     if (ghost_size_param_ptr == nullptr) {
@@ -887,6 +876,29 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
       CCTK_VERROR("The \"Llama\" patch system requires CarpetX ghost width >= "
                   "%d (got %d).",
                   int(required_ghost_width), int(ghost_width));
+    }
+
+    // The cube's interpatch ghosts are interpolated from the wedges, so its
+    // outermost ghost corner must lie inside the outer sphere; beyond it the
+    // radial donor stencil leaves the wedge and the run aborts in find_anchor.
+    using std::max;
+    using std::min;
+    using std::sqrt;
+    const auto cube_delta{
+        2 * inner_boundary_radius /
+        max(CCTK_REAL(1),
+            CCTK_REAL(min(cartesian_ncells_i,
+                          min(cartesian_ncells_j, cartesian_ncells_k))))};
+    const auto cube_ghost_corner_radius{
+        sqrt(CCTK_REAL{3.0}) *
+        (inner_boundary_radius + (patch_overlap + ghost_width) * cube_delta)};
+    if (cube_ghost_corner_radius >= outer_boundary_radius) {
+      CCTK_VERROR("The \"Llama\" patch system requires outer_boundary_radius > "
+                  "sqrt(3)*(inner_boundary_radius + (patch_overlap + "
+                  "ghost_width)*cube_spacing) = %g so the cube's outermost "
+                  "interpatch ghost point lies inside the wedges (got %g).",
+                  double(cube_ghost_corner_radius),
+                  double(outer_boundary_radius));
     }
   }
 }

@@ -1,0 +1,62 @@
+# NaN in the physical outer ghosts of the Llama wedges. The outer BC must
+# overwrite every one of them before the interpatch interpolation reads
+# them, so no NaN may remain or appear anywhere.
+ActiveThorns = "
+    CarpetX
+    IOUtil
+    CoordinatesX
+    CapyrX_MultiPatch
+    CapyrX_TestOuterBC
+"
+
+Cactus::presync_mode = "mixed-error"
+
+Cactus::terminate = "iteration"
+Cactus::cctk_itlast = 0
+
+# CarpetX's validity checks reject NaN in any grid function, so poisoning
+# would abort at the injection. Every point of the four test fields is written
+# explicitly, so no value here depends on poisoning.
+CarpetX::poison_undefined_values = no
+
+CarpetX::max_num_levels = 1
+
+CarpetX::blocking_factor_x = 1
+CarpetX::blocking_factor_y = 1
+CarpetX::blocking_factor_z = 1
+
+CarpetX::ghost_size          = 3
+CarpetX::interpolation_order = 4
+
+CapyrX_MultiPatch::patch_system          = "Llama"
+CapyrX_MultiPatch::patch_overlap         = 2
+CapyrX_MultiPatch::inner_boundary_radius = 1.0
+CapyrX_MultiPatch::outer_boundary_radius = 4.0
+CapyrX_MultiPatch::angular_cells         = 16
+CapyrX_MultiPatch::radial_cells          = 16
+CapyrX_MultiPatch::cartesian_ncells_i    = 16
+CapyrX_MultiPatch::cartesian_ncells_j    = 16
+CapyrX_MultiPatch::cartesian_ncells_k    = 16
+
+CapyrX_TestOuterBC::nan_injection_mode = "ghost"
+CapyrX_TestOuterBC::smooth_field       = "parabola"
+
+CarpetX::boundary_x       = "linear extrapolation"
+CarpetX::boundary_y       = "linear extrapolation"
+CarpetX::boundary_z       = "linear extrapolation"
+CarpetX::boundary_upper_x = "linear extrapolation"
+CarpetX::boundary_upper_y = "linear extrapolation"
+CarpetX::boundary_upper_z = "linear extrapolation"
+
+IO::out_dir   = $parfile
+IO::out_every = 1
+
+CarpetX::out_performance = no
+CarpetX::out_metadata    = no
+
+CarpetX::out_tsv = yes
+CarpetX::out_tsv_vars = "
+  CapyrX_TestOuterBC::point_stats
+  CapyrX_TestOuterBC::nan_stats
+  CapyrX_TestOuterBC::smooth_stats
+"

@@ -46,8 +46,34 @@ fails by name with the line to add rather than silently producing nothing.
   smooth_sentinel      outer-BC ghost sentinel for the slaved-fill weight
                        measurement, 0 = off; moved here unchanged
 
-3. Checkers
+3. Statistics
+
+  After both SYNCs the thorn classifies every point of every patch into one
+  of four categories: valid, ghost beyond interpatch faces only, ghost beyond
+  both an interpatch and a physical outer face, and ghost beyond physical
+  outer faces only.  Per category it counts the points, the injected NaN, the
+  NaN the SYNC removed, the NaN it created and the finite values other than
+  1, and it records the maximum and the sum of |smooth - smooth_pre|.  The
+  results are the grid arrays point_stats, nan_stats and smooth_stats, and a
+  table in the log.  Each point is counted once whatever the box layout, and
+  the run aborts if the counts do not add up to the patches' point totals,
+  so the statistics are the same at any number of MPI ranks.  A refinement
+  boundary breaks that ownership rule, so the thorn refuses
+  CarpetX::max_num_levels > 1 at PARAMCHECK.
+
+4. Tests
+
+  test/ holds four regression tests with linear-extrapolation outer
+  boundaries, the production setting: NaN in the outer ghosts and in the last
+  interior row, on the cubed sphere (interpolation order 1) and on Llama
+  (order 4).  They compare the three statistics arrays.  Ghost injection must
+  leave no NaN anywhere; interior injection pins the interpatch footprint
+  of a NaN donor row.
+
+5. Checkers
 
   scripts/check_nan_test.py and scripts/check_smooth_test.py, in
   CapyrX_TestMultiPatch, read this thorn's TSV output.  The output file names
-  carry the thorn name, so they now begin `capyrx_testouterbc-`.
+  carry the thorn name, so they now begin `capyrx_testouterbc-`.  CI runs the
+  nan and smooth cells of scripts/run_checks.sh, which use these checkers,
+  after the test suite.

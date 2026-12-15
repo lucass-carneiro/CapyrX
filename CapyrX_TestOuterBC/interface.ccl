@@ -61,3 +61,28 @@ CCTK_REAL smooth_test_pre TYPE=gf
 {
     smooth_pre
 } "Snapshot of smooth immediately after fill (= exact analytic value at every cell, incl. outer ghosts), before SYNC; never itself synced"
+
+# Statistics of the four fields after their SYNC, one entry per point
+# category: 0 valid, 1 ghost beyond interpatch faces only, 2 ghost beyond both
+# an interpatch and a physical outer face, 3 ghost beyond physical outer faces
+# only. Every point of every patch is counted once, whatever the box layout,
+# so the values do not depend on the number of MPI ranks.
+CCTK_REAL point_stats TYPE=array DIM=1 SIZE=4 DISTRIB=constant
+{
+  npoints
+} "Number of grid points in each category"
+
+CCTK_REAL nan_stats TYPE=array DIM=1 SIZE=4 DISTRIB=constant
+{
+  nan_injected
+  nan_cleaned
+  nan_leaked
+  nan_bad_value
+} "nan_test points: NaN before the SYNC; NaN before and finite after; finite before and NaN after; finite after but not 1"
+
+CCTK_REAL smooth_stats TYPE=array DIM=1 SIZE=4 DISTRIB=constant
+{
+  smooth_max_error
+  smooth_sum_error
+  smooth_nonfinite
+} "|smooth - smooth_pre| after the SYNC: maximum and sum over finite values, and number of non-finite values"

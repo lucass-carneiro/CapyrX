@@ -1,0 +1,7 @@
+EXTENSIONS tsv
+
+# The counts are integers and identical across compilers and box layouts. The
+# smooth-error sums differ by up to 1e-15 relative between them (2e-12 on a
+# sum of 1.9e3), from summation order and floating-point contraction.
+ABSTOL 1e-10
+RELTOL 1e-12

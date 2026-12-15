@@ -48,12 +48,43 @@ for errfile in $(find "${ONEPROC_DIR}/../.." "${TWOPROC_DIR}/../.." -name '*.err
     echo '================================================================================'
 done
 
+status=0
 for test_dir in "${ONEPROC_DIR}" "${TWOPROC_DIR}"; do
     log="${test_dir}/summary.log"
     if ! grep -q '^    Number failed            -> 0$' ${log}; then
-        echo 'FAILURE'
-        exit 1
+        echo "FAILURE: ${log}"
+        status=1
     fi
 done
+
+# The outer-boundary cells of run_checks.sh, judged by the independent Python
+# checkers rather than against stored references
+OUTER_BC_CELLS="
+    nan_dirichlet_ghost nan_neumann_ghost_and_interior nan_neumann_interior
+    nan_neumann_ghost_overlap nan_neumann_ghost_overlap_order4
+    nan_neumann_interior_overlap_order0 nan_neumann_interior_overlap_order1
+    nan_neumann_interior_overlap_order2 nan_neumann_interior_overlap_order3
+    nan_neumann_interior_overlap_order4 llama_nan_ghost llama_nan_interior
+    smooth_z_neumann smooth_z_linextrap smooth_z_none
+    smooth_p_neumann smooth_p_linextrap smooth_p_none
+    smooth_o_neumann smooth_o_linextrap smooth_o_none"
+CHECKS_DIR="${WORKSPACE}/run_checks"
+mkdir -p "${CHECKS_DIR}"
+if ! CACTUS_SIM="${PWD}/exe/cactus_sim" EXE_DIR="${CHECKS_DIR}" \
+     CELLS="$(echo ${OUTER_BC_CELLS})" RANKS=1 MPIEXEC=mpiexec \
+     MPI_ARGS='--bind-to none' OMP_NUM_THREADS=2 \
+     bash "${CAPYRXSPACE}/CapyrX_TestMultiPatch/scripts/run_checks.sh"; then
+    echo 'FAILURE: run_checks.sh outer-boundary cells'
+    for log in "${CHECKS_DIR}"/run_checks_logs/*.check.log; do
+        echo "Check log ${log}:"
+        cat "${log}"
+    done
+    status=1
+fi
+
+if [ "${status}" -ne 0 ]; then
+    echo 'FAILURE'
+    exit 1
+fi
 echo 'SUCCESS'
 exit 0

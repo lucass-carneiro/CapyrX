@@ -1,7 +1,7 @@
 # Main make.code.defn file for thorn CapyrX_TestOuterBC
 
 # Source files in this directory
-SRCS = testouterbc.cxx
+SRCS = stats.cxx testouterbc.cxx
 
 # Subdirectories containing source files
 SUBDIRS =

@@ -58,3 +58,39 @@ SCHEDULE CapyrX_TestOuterBC_write_smooth_test IN CapyrX_TestOuterBC_SmoothTest
   WRITES: smooth_pre(everywhere)
   SYNC: smooth_test
 } "Fill smooth analytic field everywhere; snapshot pre-sync ground truth"
+
+SCHEDULE CapyrX_TestOuterBC_Check_Parameters AT paramcheck
+{
+  LANG: C
+  OPTIONS: meta
+} "Refuse more than one refinement level"
+
+STORAGE: point_stats
+STORAGE: nan_stats
+STORAGE: smooth_stats
+
+# Reset and Report are global because Accumulate runs once per tile and can
+# know neither that it is the first nor that it is the last.
+SCHEDULE CapyrX_TestOuterBC_ResetStats AT initial AFTER CapyrX_TestOuterBC_SmoothTest
+{
+  LANG: C
+  OPTIONS: global
+} "Clear the outer-boundary statistics accumulator"
+
+SCHEDULE CapyrX_TestOuterBC_AccumulateStats AT initial AFTER CapyrX_TestOuterBC_ResetStats
+{
+  LANG: C
+  READS: nan_test(everywhere)
+  READS: nan_test_pre(everywhere)
+  READS: smooth(everywhere)
+  READS: smooth_pre(everywhere)
+} "Classify every point of the synced test fields by category"
+
+SCHEDULE CapyrX_TestOuterBC_ReportStats AT initial AFTER CapyrX_TestOuterBC_AccumulateStats
+{
+  LANG: C
+  OPTIONS: global
+  WRITES: point_stats
+  WRITES: nan_stats
+  WRITES: smooth_stats
+} "Reduce the outer-boundary statistics over all ranks and print them"

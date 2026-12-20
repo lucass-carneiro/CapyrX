@@ -1,6 +1,7 @@
 # Quadrupolar Gaussian on the Thornburg06 system
 # With NewRadX boundaries
-# The outgoing half of the pulse crosses the outer boundary at t = 3.
+# The pulse starts at r = 6, far enough from both edges (r = 1 and 11) that they do not
+# affect it until t ~ 2. Its two halves reach them at t = 5.
 
 ActiveThorns = "
     CapyrX_MultiPatch
@@ -12,18 +13,18 @@ ActiveThorns = "
 "
 
 ###### Settings ######
-$itlast    = 400
+$itlast    = 480
 $out_every = 80
 
 $r0 = 1.0
-$rf = 6.0
+$rf = 11.0
 
 $ghosts       = 2
 $interp_order = 3
 $overlap      = 2
 
 $angular_cells = 24 - 2 * $overlap
-$radial_cells  = 40
+$radial_cells  = 80
 
 $verbose = yes
 ######################
@@ -48,7 +49,7 @@ CarpetX::max_tile_size_z = 8
 # Time integration
 ODESolvers::method  = "RK4"
 ODESolvers::verbose = $verbose
-CarpetX::dtfac      = 0.25
+CarpetX::dtfac      = 0.5
 
 # Grid
 CapyrX_MultiPatch::verbose        =  $verbose
@@ -71,7 +72,7 @@ CapyrX_WaveToy_SecondOrder::use_newradx     = yes
 CapyrX_WaveToy_SecondOrder::initial_condition = "Quadrupolar Gaussian"
 CapyrX_WaveToy_SecondOrder::amplitude         = 1.0
 CapyrX_WaveToy_SecondOrder::gaussian_width    = 1.0 / 2.0
-CapyrX_WaveToy_SecondOrder::quad_gaussian_R0  = 3 * $r0
+CapyrX_WaveToy_SecondOrder::quad_gaussian_R0  = 6 * $r0
 
 # Boundary conditions
 CarpetX::boundary_x       = "neumann"

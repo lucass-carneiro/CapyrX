@@ -6,9 +6,8 @@
 # derivative errors of the standing wave, leaving out the points within
 # conv_norms_outer_band cells of an outer face: interpatch ghosts there take
 # donor values from outer-boundary ghosts, which hold the Dirichlet sentinel.
-# The coarsest leg is 40 angular cells: at 20 angular and 15 radial cells
-# with ghost_size 3 and patch_overlap 2, a ghost point gets a NaN coordinate
-# and the run aborts in global2local.
+# At 20 angular and 15 radial cells, the inner ghost corners lie outside
+# the real domain of the wedge map. Parameter checking rejects this grid.
 
 ActiveThorns = "
     CarpetX

@@ -79,6 +79,12 @@ CONVERGENCE_CELLS="
     llama_bssn_16 llama_bssn_32"
 CHECKS_DIR="${WORKSPACE}/run_checks"
 mkdir -p "${CHECKS_DIR}"
+(
+    cd "${CHECKS_DIR}"
+    OMP_NUM_THREADS=2 bash "${CAPYRXSPACE}/CapyrX_TestMultiPatch/scripts/check_cubed_sphere_params.sh" \
+        mpiexec -n 1 --bind-to none "${WORKSPACE}/Cactus/exe/cactus_sim"
+) || status=1
+
 if ! CACTUS_SIM="${PWD}/exe/cactus_sim" EXE_DIR="${CHECKS_DIR}" \
      CELLS="$(echo ${OUTER_BC_CELLS} ${CONVERGENCE_CELLS})" RANKS=1 MPIEXEC=mpiexec \
      MPI_ARGS='--bind-to none' OMP_NUM_THREADS=2 \

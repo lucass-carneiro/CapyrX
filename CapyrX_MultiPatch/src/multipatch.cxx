@@ -770,6 +770,40 @@ extern "C" void CapyrX_MultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
                   patch_overlap, interpolation_order_param_val,
                   required_overlap);
     }
+
+    // The inner ghost corner minimizes t = (1+c)/2 and maximizes q = a^2+b^2.
+    // Clear the cell-count denominators to avoid rounding at equality.
+    const CCTK_REAL n = angular_cells;
+    const CCTK_REAL overlap = patch_overlap;
+    const auto a_num = n + 2 * (overlap + cctk_nghostzones[0]);
+    const auto b_num = n + 2 * (overlap + cctk_nghostzones[1]);
+    const auto depth = overlap + cctk_nghostzones[2];
+    const auto q_num = a_num * a_num + b_num * b_num;
+    const auto scale = radial_cells * n * n;
+    const auto dr = outer_boundary_radius - inner_boundary_radius;
+    const auto inner_num = radial_cells * inner_boundary_radius;
+
+    // The wedge scale (r0 + dr*t)/sqrt(1 + q*t) and its t derivative
+    // must both stay positive throughout the extended patch.
+    const char *failure = nullptr;
+    if (scale <= depth * q_num) {
+      failure = "nonpositive square-root argument";
+    } else if (inner_num <= dr * depth) {
+      failure = "collapsed radial layer";
+    } else if (2 * dr * scale <= q_num * (inner_num + dr * depth)) {
+      failure = "singular or folded radial map";
+    }
+    if (failure) {
+      CCTK_VERROR("Invalid Cubed sphere wedge including ghost zones (%s). "
+                  "Got angular_cells=%d, radial_cells=%d, patch_overlap=%d, "
+                  "ghost widths=(%d,%d,%d), inner_boundary_radius=%g, "
+                  "outer_boundary_radius=%g. Increase the resolution or "
+                  "reduce the ghost or overlap width.",
+                  failure, int(angular_cells), int(radial_cells),
+                  int(patch_overlap), cctk_nghostzones[0], cctk_nghostzones[1],
+                  cctk_nghostzones[2], double(inner_boundary_radius),
+                  double(outer_boundary_radius));
+    }
   } else if (CCTK_Equals(patch_system, "Thornburg06")) {
     const auto interpolation_order_param_ptr =
         CCTK_ParameterGet("interpolation_order", "CarpetX", nullptr);

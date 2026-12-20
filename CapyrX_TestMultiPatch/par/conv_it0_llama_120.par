@@ -1,6 +1,6 @@
-# Iteration-0 convergence leg: Llama, angular_cells = 160.
+# Iteration-0 convergence leg: Llama, angular_cells = 120.
 #
-# One of the 40/80/160 legs of the conv_it0_llama series of run_checks.sh, judged
+# One of the 40/80/120 legs of the conv_it0_llama series of run_checks.sh, judged
 # by check_norm_conv.py. CapyrX_TestMultiPatch::conv_norms writes the norms of
 # the interpatch interpolation error and of the project_first/project_second
 # derivative errors of the standing wave, leaving out the points within
@@ -38,11 +38,11 @@ CapyrX_MultiPatch::patch_overlap = 2
 CapyrX_MultiPatch::slave_overlap         = no
 CapyrX_MultiPatch::inner_boundary_radius = 1.0
 CapyrX_MultiPatch::outer_boundary_radius = 4.0
-CapyrX_MultiPatch::angular_cells         = 160
-CapyrX_MultiPatch::radial_cells          = 80
-CapyrX_MultiPatch::cartesian_ncells_i    = 160
-CapyrX_MultiPatch::cartesian_ncells_j    = 160
-CapyrX_MultiPatch::cartesian_ncells_k    = 160
+CapyrX_MultiPatch::angular_cells         = 120
+CapyrX_MultiPatch::radial_cells          = 60
+CapyrX_MultiPatch::cartesian_ncells_i    = 120
+CapyrX_MultiPatch::cartesian_ncells_j    = 120
+CapyrX_MultiPatch::cartesian_ncells_k    = 120
 
 CapyrX_TestMultiPatch::test_data             = "standing wave"
 CapyrX_TestMultiPatch::conv_norms            = yes

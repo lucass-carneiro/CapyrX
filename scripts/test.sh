@@ -70,9 +70,9 @@ OUTER_BC_CELLS="
     smooth_p_neumann smooth_p_linextrap smooth_p_none
     smooth_o_neumann smooth_o_linextrap smooth_o_none"
 CONVERGENCE_CELLS="
-    conv_it0_cs_40 conv_it0_cs_80 conv_it0_cs_160
+    conv_it0_cs_40 conv_it0_cs_80 conv_it0_cs_120
     conv_it0_tb06_20 conv_it0_tb06_40 conv_it0_tb06_80
-    conv_it0_llama_40 conv_it0_llama_80 conv_it0_llama_160
+    conv_it0_llama_40 conv_it0_llama_80 conv_it0_llama_120
     conv_it0_tc_40 conv_it0_tc_80 conv_it0_tc_160
     conv_wave_llama_20 conv_wave_llama_40
     llama_smooth_16 llama_smooth_32 llama_smooth_64

@@ -222,6 +222,7 @@ SpacetimeX/TwoPuncturesX
 !REPO_PATH   = $2
 !CHECKOUT    =
 CanudaX/CanudaX_BSSNMoL
+CanudaX/CanudaX_ExactID
 CanudaX/CanudaX_NPScalars
 
 

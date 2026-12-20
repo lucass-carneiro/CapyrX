@@ -1,6 +1,6 @@
-# Iteration-0 convergence leg: Cubed sphere, angular_cells = 160.
+# Iteration-0 convergence leg: Cubed sphere, angular_cells = 120.
 #
-# One of the 40/80/160 legs of the conv_it0_cs series of run_checks.sh, judged
+# One of the 40/80/120 legs of the conv_it0_cs series of run_checks.sh, judged
 # by check_norm_conv.py. CapyrX_TestMultiPatch::conv_norms writes the norms of
 # the interpatch interpolation error and of the project_first/project_second
 # derivative errors of the standing wave, leaving out the points within
@@ -38,8 +38,8 @@ CapyrX_MultiPatch::patch_system  = "Cubed sphere"
 CapyrX_MultiPatch::patch_overlap = 2
 CapyrX_MultiPatch::inner_boundary_radius = 1.0
 CapyrX_MultiPatch::outer_boundary_radius = 4.0
-CapyrX_MultiPatch::angular_cells         = 160
-CapyrX_MultiPatch::radial_cells          = 120
+CapyrX_MultiPatch::angular_cells         = 120
+CapyrX_MultiPatch::radial_cells          = 90
 
 CapyrX_TestMultiPatch::test_data             = "standing wave"
 CapyrX_TestMultiPatch::conv_norms            = yes

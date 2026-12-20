@@ -1,6 +1,6 @@
 # Iteration-0 convergence leg: Llama, angular_cells = 40.
 #
-# One of the 40/80/160 legs of the conv_it0_llama series of run_checks.sh, judged
+# One of the 40/80/120 legs of the conv_it0_llama series of run_checks.sh, judged
 # by check_norm_conv.py. CapyrX_TestMultiPatch::conv_norms writes the norms of
 # the interpatch interpolation error and of the project_first/project_second
 # derivative errors of the standing wave, leaving out the points within

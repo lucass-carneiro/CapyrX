@@ -8,7 +8,7 @@
 # binary is required (building is the operator's responsibility).
 #
 # ---------------------------------------------------------------------------
-# THE MATRIX -- 50 runs plus 3 triplet checks + 4 convergence series = 57
+# THE MATRIX -- 69 runs plus 3 triplet checks + 11 convergence series = 83
 # verdicts, enumerated below in MATRIX[], never computed as a product. A product
 # is how a matrix comes to run 12 of its 300 cells and exit 0; every cell here is
 # written out, and every cell that does not reach a verdict is REPORTED, not
@@ -29,7 +29,11 @@
 #   amrconv llama_amr_conv_{32,64} + llama_amr_uni_{32,64}, 1 rank   =  4  -> check_amr_conv.py
 #                                                                          (1 convergence series: AMR-vs-dedicated-unigrid order, pinned dt)
 #   bssnconv llama_bssn_{16,32,64}, 1 rank                            =  3  -> check_bssn_conv.py
-#                                                                          (1 convergence series: gauge-wave ||ham||/||mom|| order + R1/R2 seam)
+#                                                                          (2 convergence series: gauge-wave ||ham||/||mom|| order + R1/R2 seam,
+#                                                                           at 16/32/64 and, sized for CI, at 16/32)
+#   normconv conv_it0_{cs,tb06,llama,tc}_*, conv_wave_llama_*, 1 rank =  14 -> check_norm_conv.py
+#                                                                          (5 convergence series: it-0 interpolation and derivative
+#                                                                           orders on four patch systems, Llama WaveToy evolution order)
 #
 # The 2-rank cells run, and they are not the 1-box-per-patch layout that aborts
 # in MPI_Alltoallv. That abort (CarpetX/src/interpolate.cxx, the
@@ -339,6 +343,27 @@ MATRIX=(
   "llama_bssn_16|bssnconvleg|llama_bssn_16|no|1|-"
   "llama_bssn_32|bssnconvleg|llama_bssn_32|no|1|-"
   "llama_bssn_64|bssnconvleg|llama_bssn_64|no|1|-"
+  # ---- iteration-0 interpolation and derivative CONVERGENCE, 1 rank ---------
+  # Three resolutions per patch system of CapyrX_TestMultiPatch's standing wave
+  # with conv_norms = yes; the legs only RUN here and are judged together by the
+  # NORM_CONV series below.
+  "conv_it0_cs_40|normconvleg|conv_it0_cs_40|no|1|-"
+  "conv_it0_cs_80|normconvleg|conv_it0_cs_80|no|1|-"
+  "conv_it0_cs_160|normconvleg|conv_it0_cs_160|no|1|-"
+  "conv_it0_tb06_20|normconvleg|conv_it0_tb06_20|no|1|-"
+  "conv_it0_tb06_40|normconvleg|conv_it0_tb06_40|no|1|-"
+  "conv_it0_tb06_80|normconvleg|conv_it0_tb06_80|no|1|-"
+  "conv_it0_llama_40|normconvleg|conv_it0_llama_40|no|1|-"
+  "conv_it0_llama_80|normconvleg|conv_it0_llama_80|no|1|-"
+  "conv_it0_llama_160|normconvleg|conv_it0_llama_160|no|1|-"
+  "conv_it0_tc_40|normconvleg|conv_it0_tc_40|no|1|-"
+  "conv_it0_tc_80|normconvleg|conv_it0_tc_80|no|1|-"
+  "conv_it0_tc_160|normconvleg|conv_it0_tc_160|no|1|-"
+  # ---- Llama WaveToy exact-error CONVERGENCE, 1 rank -------------------------
+  # CapyrX_WaveToy_SecondOrder's Gaussian at N = 20, 40 to t = 1, with CarpetX's
+  # norms of the exact-solution error; judged by the NORM_CONV series below.
+  "conv_wave_llama_20|normconvleg|conv_wave_llama_20|no|1|-"
+  "conv_wave_llama_40|normconvleg|conv_wave_llama_40|no|1|-"
 )
 # field | neumann-cell | linextrap-cell | none-cell | expected exit | expected
 # cross-patch cell count. Exit 0 (inert) and 1 (LIVE) are both PASS for the
@@ -368,6 +393,11 @@ SMOOTH_TRIPLETS=(
 SMOOTH_CONV=(
   "llama_smooth|llama_smooth_16|llama_smooth_32|llama_smooth_64|0|979416"
 )
+# Expected rows "-" leaves the count unpinned, as for the full wave, A/B, AMR and
+# BSSN series: their counts moved by up to 0.04 % with unchanged orders, since
+# check_bssn_conv.py counts every box's copy of a vertex and roundoff assigns the
+# vertices that lie exactly on an ownership boundary. Each checker still refuses
+# too few rows.
 # series | leg-N1 | leg-N2 | leg-N3 | expected check exit | expected rows checked.
 # check_wave_conv.py reads the three legs' final-iteration `state` TSVs and fits
 # the Richardson SELF-convergence order of the evolved phi (no exact solution)
@@ -384,7 +414,7 @@ SMOOTH_CONV=(
 # vertices coincide with fine ones); the orders are unchanged. (Pre-equiangular:
 # rows 27989, global ~4.10, R2 ~4.29, R1 ~4.21.)
 WAVE_CONV=(
-  "llama_wave|llama_wave_16|llama_wave_32|llama_wave_64|0|40097"
+  "llama_wave|llama_wave_16|llama_wave_32|llama_wave_64|0|-"
 )
 # series | llama-N1 | llama-N2 | llama-N3 | tb06-N1 | tb06-N2 | tb06-N3 |
 #   expected check exit | expected rows checked.
@@ -403,7 +433,7 @@ WAVE_CONV=(
 # again (2812296 joined vs only 711 when Thornburg06 was still gnomonic). The A/B
 # physics is unchanged: inner O(1) (5.97e-3), far isolated (7.36e-8, order 3.57).
 AB_CONV=(
-  "llama_ab|llama_ab_wave_16|llama_ab_wave_32|llama_ab_wave_64|tb06_ab_wave_16|tb06_ab_wave_32|tb06_ab_wave_64|0|2812296"
+  "llama_ab|llama_ab_wave_16|llama_ab_wave_32|llama_ab_wave_64|tb06_ab_wave_16|tb06_ab_wave_32|tb06_ab_wave_64|0|-"
 )
 # series | amr-N1 | amr-N2 | uni-N1 | uni-N2 | expected check exit | expected rows.
 # check_amr_conv.py differences each cube-AMR run against the unigrid run at the
@@ -428,7 +458,7 @@ AB_CONV=(
 # 2.76) regardless of the FD/interpatch order -- the AMR analogue of the interpatch
 # interpolation_order requirement.
 AMR_CONV=(
-  "llama_amr|llama_amr_conv_32|llama_amr_conv_64|llama_amr_uni_32|llama_amr_uni_64|0|2923818"
+  "llama_amr|llama_amr_conv_32|llama_amr_conv_64|llama_amr_uni_32|llama_amr_uni_64|0|-"
 )
 # series | leg-N1 | leg-N2 | leg-N3 | expected check exit | expected rows checked.
 # check_bssn_conv.py reads the three legs' final-iteration ham TSVs (deriving the
@@ -448,8 +478,46 @@ AMR_CONV=(
 # all-r global band (order 0.39) is outer-BC-contaminated and informational only --
 # the radiative BC is inconsistent with a plane gauge wave, so the measurement is
 # confined to the causally-clean interior r < 3.5 at t = 1.
+# The second row is the CI-sized series: the same 16 and 32 legs without the
+# 64 one (n3 = -), so the single pair is the gated pair. Measured 2026-12-15,
+# this machine, 1 rank: causal ham order 3.784, R2 3.758, R1 3.809; seam ratio
+# growth 1.07 / 1.04.
 BSSN_CONV=(
-  "llama_bssn|llama_bssn_16|llama_bssn_32|llama_bssn_64|0|2230478"
+  "llama_bssn|llama_bssn_16|llama_bssn_32|llama_bssn_64|0|-"
+  "llama_bssn_ci|llama_bssn_16|llama_bssn_32|-|0|283135"
+)
+# series | comma-separated legs | check_norm_conv.py arguments | expected check
+# exit | expected rows checked.
+# check_norm_conv.py fits the order of each norm between consecutive legs and
+# gates the finest pair on one-sided floors. For the it-0 series the rows count
+# is the number of values in the four norms over the three legs, which depends
+# only on the grids and conv_norms_outer_band; for the WaveToy series it is one
+# norm row per leg.
+#   it-0 floors: a degree-4 interpolation stencil gives O(h^5) ghost values, so
+#   interp converges at 5 (floor 4.5). First derivatives converge at 4 (floor
+#   3.0). Next to an interpatch face a second-derivative stencil divides the
+#   O(h^5) ghost error by h^2, so the second-derivative max converges at 3
+#   (floor 2.5) and its RMS, over a band of width ~h, at 3.5 (floor 3.0).
+#   Measured 2026-12-15, this machine, 1 rank, finest pair (rms / max):
+#     cs    interp face 4.99/4.97, edge 4.90/4.99, d1 3.93/4.01, d2 3.98/3.71
+#     tb06  interp face 4.82/4.78, edge 6.71/5.91, d1 3.77/3.55, d2 3.76/3.85
+#     llama interp face 4.92/4.97, edge 5.20/5.08, d1 3.93/3.93, d2 3.54/2.84
+#     tc    interp face 4.77/4.90,                 d1 3.97/3.99, d2 3.99/3.42
+#   The counts are identical at 2 ranks; the sums differ by < 1e-15 relative.
+#   WaveToy: 4th-order FD + RK4, but next to a seam the RHS error is O(h^3) for
+#   the same reason as the it-0 second derivatives, so the same floors: rms 3.0,
+#   max 2.5. The Gaussian is off centre, because a centred one has no angular
+#   derivatives on the wedges and cannot see the Jacobian-derivative terms.
+#   Measured N = 20 -> 40: u 4.03/3.76, rho 4.08/3.90 (40 -> 80: u 4.12/3.77,
+#   rho 4.23/3.72).
+IT0_GATES="--gate interp_face_rms:4.5 --gate interp_face_max:4.5 --gate d1_rms:3.0 --gate d1_max:3.0 --gate d2_rms:3.0 --gate d2_max:2.5"
+IT0_EDGE_GATES="--gate interp_edge_rms:4.5 --gate interp_edge_max:4.5"
+NORM_CONV=(
+  "conv_it0_cs|conv_it0_cs_40,conv_it0_cs_80,conv_it0_cs_160|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|251238969"
+  "conv_it0_tb06|conv_it0_tb06_20,conv_it0_tb06_40,conv_it0_tb06_80|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|33131034"
+  "conv_it0_llama|conv_it0_llama_40,conv_it0_llama_80,conv_it0_llama_160|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|182891349"
+  "conv_it0_tc|conv_it0_tc_40,conv_it0_tc_80,conv_it0_tc_160|--source thorn --n-param cartesian_ncells_j $IT0_GATES|0|37579956"
+  "conv_wave_llama|conv_wave_llama_20,conv_wave_llama_40|--source carpetx --group capyrx_wavetoy_secondorder-error --par-dir PAR_DIR --gate u_error_rms:3.0 --gate u_error_max:2.5 --gate rho_error_rms:3.0 --gate rho_error_max:2.5|0|2"
 )
 # TSV group names emitted by each kind of run. The glob covers the per-rank
 # files a multi-rank run writes (.p0000, .p0001, ...); the checkers take several
@@ -469,6 +537,10 @@ AMR_TSV_GLOB="capyrx_wavetoy-state.it*.p*.tsv"
 # its mom + vertex_coords companions, which the checker finds by name). The checker
 # takes the ham TSV as its primary argument.
 BSSNCONV_TSV_GLOB="canudax_bssnmol-ham.it*.p*.tsv"
+# A norm-convergence leg writes one of these two: the thorn's conv_norms array,
+# or CarpetX's norms of a group.
+NORMCONV_THORN_GLOB="capyrx_testmultipatch-conv_norms.it000000.x.tsv"
+NORMCONV_CARPETX_GLOB="norms/*.tsv"
 # =============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -483,6 +555,7 @@ CHECK_AB="$SCRIPT_DIR/check_ab.py"
 CHECK_AMR="$SCRIPT_DIR/check_amr.py"
 CHECK_AMR_CONV="$SCRIPT_DIR/check_amr_conv.py"
 CHECK_BSSN_CONV="$SCRIPT_DIR/check_bssn_conv.py"
+CHECK_NORM_CONV="$SCRIPT_DIR/check_norm_conv.py"
 
 # scripts/../../../../exe  ==  <cactus>/exe
 CACTUS_SIM="${CACTUS_SIM:-$(cd "$SCRIPT_DIR/../../../.." 2>/dev/null && pwd)/exe/cactus_sim}"
@@ -504,7 +577,7 @@ fail_early() { echo "run_checks.sh: $*" >&2; exit 2; }
 
 [[ -x "$CACTUS_SIM" ]] || fail_early "cactus binary not found or not executable: $CACTUS_SIM (build it first, or set CACTUS_SIM)"
 [[ -d "$EXE_DIR"    ]] || fail_early "output/run dir does not exist: $EXE_DIR (set EXE_DIR)"
-for c in "$CHECK_COLOR" "$CHECK_NAN" "$CHECK_SMOOTH" "$CHECK_SMOOTH_CONV" "$CHECK_WAVE_CONV" "$CHECK_AB" "$CHECK_AMR" "$CHECK_AMR_CONV" "$CHECK_BSSN_CONV"; do
+for c in "$CHECK_COLOR" "$CHECK_NAN" "$CHECK_SMOOTH" "$CHECK_SMOOTH_CONV" "$CHECK_WAVE_CONV" "$CHECK_AB" "$CHECK_AMR" "$CHECK_AMR_CONV" "$CHECK_BSSN_CONV" "$CHECK_NORM_CONV"; do
   [[ -f "$c" ]] || fail_early "missing checker: $c"
 done
 mkdir -p "$LOG_DIR" "$GEN_PAR_DIR"
@@ -667,6 +740,7 @@ declare -A WAVECONV_OK=()
 declare -A ABCONV_OK=()
 declare -A AMRCONV_OK=()
 declare -A BSSNCONV_OK=()
+declare -A NORMCONV_OK=()
 
 for cell in "${MATRIX[@]}"; do
   IFS='|' read -r id kind base slave nr expect <<<"$cell"
@@ -714,6 +788,7 @@ for cell in "${MATRIX[@]}"; do
     abconvleg) tsvs=( "$EXE_DIR/$id"/$WAVECONV_TSV_GLOB ) ;;
     amrconvleg) tsvs=( "$EXE_DIR/$id"/$WAVECONV_TSV_GLOB ) ;;
     bssnconvleg) tsvs=( "$EXE_DIR/$id"/$BSSNCONV_TSV_GLOB ) ;;
+    normconvleg) tsvs=( "$EXE_DIR/$id"/$NORMCONV_THORN_GLOB "$EXE_DIR/$id"/$NORMCONV_CARPETX_GLOB ) ;;
     amr)    tsvs=( "$EXE_DIR/$id"/$AMR_TSV_GLOB ) ;;
   esac
   if [[ ${#tsvs[@]} -eq 0 ]]; then
@@ -772,6 +847,11 @@ for cell in "${MATRIX[@]}"; do
         grep -vE "(capyrx_wavetoy-state|coordinatesx-vertex_coords)\.${last}\." |
         xargs -r rm -f )
     AMRCONV_OK[$id]=1
+    record "PASS" "$id" "$nr" "$boxes" 0 "-" "ran; judged as part of its convergence series"
+    continue
+  fi
+  if [[ "$kind" == normconvleg ]]; then
+    NORMCONV_OK[$id]=1
     record "PASS" "$id" "$nr" "$boxes" 0 "-" "ran; judged as part of its convergence series"
     continue
   fi
@@ -972,7 +1052,7 @@ for s in "${WAVE_CONV[@]}"; do
   fi
   detail=""
   [[ "$rc" == "$want_rc" ]] || detail="exit $rc != recorded $want_rc"
-  [[ "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
+  [[ "$want_rows" == - || "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
   if [[ -n "$detail" ]]; then
     record "DRIFT" "${series}_conv" 1 "-" "$rc" "$rows" "$detail -- ${result_line:-}"
   elif [[ "$rc" == 1 && "$want_rc" != 1 ]]; then
@@ -1020,7 +1100,7 @@ for s in "${AB_CONV[@]}"; do
   fi
   detail=""
   [[ "$rc" == "$want_rc" ]] || detail="exit $rc != recorded $want_rc"
-  [[ "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
+  [[ "$want_rows" == - || "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
   if [[ -n "$detail" ]]; then
     record "DRIFT" "${series}_ab" 1 "-" "$rc" "$rows" "$detail -- ${result_line:-}"
   elif [[ "$rc" == 1 && "$want_rc" != 1 ]]; then
@@ -1067,7 +1147,7 @@ for s in "${AMR_CONV[@]}"; do
   fi
   detail=""
   [[ "$rc" == "$want_rc" ]] || detail="exit $rc != recorded $want_rc"
-  [[ "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
+  [[ "$want_rows" == - || "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
   if [[ -n "$detail" ]]; then
     record "DRIFT" "${series}_amrconv" 1 "-" "$rc" "$rows" "$detail -- ${result_line:-}"
   elif [[ "$rc" == 1 && "$want_rc" != 1 ]]; then
@@ -1081,12 +1161,15 @@ done
 for s in "${BSSN_CONV[@]}"; do
   IFS='|' read -r series n1 n2 n3 want_rc want_rows <<<"$s"
   n_planned=$((n_planned + 1))
-  missing=""
-  for leg in "$n1" "$n2" "$n3"; do
+  legs=( "$n1" "$n2" )
+  [[ "$n3" == - ]] || legs+=( "$n3" )
+  missing=""; unselected=""
+  for leg in "${legs[@]}"; do
     [[ -n "${BSSNCONV_OK[$leg]:-}" ]] || missing="$missing $leg"
+    [[ -z "$CELLS_FILTER" || " $CELLS_FILTER " == *" $leg "* ]] || unselected=1
   done
   if [[ -n "$missing" ]]; then
-    if [[ -n "$CELLS_FILTER" && " $CELLS_FILTER " != *" $n1 "* ]]; then
+    if [[ -n "$unselected" ]]; then
       n_dropped=$((n_dropped + 1)); DROPPED_IDS+=("${series}_bssnconv")
       record "DROPPED" "${series}_bssnconv" 1 "-" "-" "-" "legs not in CELLS="
     else
@@ -1094,14 +1177,13 @@ for s in "${BSSN_CONV[@]}"; do
     fi
     continue
   fi
-  echo "-- ${series}_bssnconv  (N=16/32/64 gauge-wave constraint convergence)"
+  echo "-- ${series}_bssnconv  (${legs[*]}: gauge-wave constraint convergence)"
   clog="$LOG_DIR/${series}_bssnconv.check.log"
   # Each leg is pruned to one final-iteration ham TSV at 1 rank, so each glob is one
   # file; the checker derives the mom + coords companions by name.
-  python3 "$CHECK_BSSN_CONV" \
-    "$EXE_DIR/$n1"/$BSSNCONV_TSV_GLOB \
-    "$EXE_DIR/$n2"/$BSSNCONV_TSV_GLOB \
-    "$EXE_DIR/$n3"/$BSSNCONV_TSV_GLOB >"$clog" 2>&1
+  hams=()
+  for leg in "${legs[@]}"; do hams+=( "$EXE_DIR/$leg"/$BSSNCONV_TSV_GLOB ); done
+  python3 "$CHECK_BSSN_CONV" "${hams[@]}" >"$clog" 2>&1
   rc=$?
   rows=$(rows_of "$clog")
   result_line="$(grep -m1 '^RESULT:' "$clog" | cut -c1-120 || true)"
@@ -1117,13 +1199,65 @@ for s in "${BSSN_CONV[@]}"; do
   fi
   detail=""
   [[ "$rc" == "$want_rc" ]] || detail="exit $rc != recorded $want_rc"
-  [[ "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
+  [[ "$want_rows" == - || "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
   if [[ -n "$detail" ]]; then
     record "DRIFT" "${series}_bssnconv" 1 "-" "$rc" "$rows" "$detail -- ${result_line:-}"
   elif [[ "$rc" == 1 && "$want_rc" != 1 ]]; then
     record "REGRESSION" "${series}_bssnconv" 1 "-" "$rc" "$rows" "${result_line:-order below floor or seam ratio unbounded}"
   else
     record "PASS" "${series}_bssnconv" 1 "-" "$rc" "$rows" "${result_line:-}"
+  fi
+done
+
+# ---- the norm convergence series --------------------------------------------
+for s in "${NORM_CONV[@]}"; do
+  IFS='|' read -r series leglist checkargs want_rc want_rows <<<"$s"
+  n_planned=$((n_planned + 1))
+  IFS=',' read -r -a legs <<<"$leglist"
+  missing=""; unselected=""
+  for leg in "${legs[@]}"; do
+    [[ -n "${NORMCONV_OK[$leg]:-}" ]] || missing="$missing $leg"
+    [[ -z "$CELLS_FILTER" || " $CELLS_FILTER " == *" $leg "* ]] || unselected=1
+  done
+  if [[ -n "$missing" ]]; then
+    if [[ -n "$unselected" ]]; then
+      n_dropped=$((n_dropped + 1)); DROPPED_IDS+=("${series}_conv")
+      record "DROPPED" "${series}_conv" 1 "-" "-" "-" "legs not in CELLS="
+    else
+      record "CANNOT-RUN" "${series}_conv" 1 "-" "-" "-" "leg(s) never produced output:$missing"
+    fi
+    continue
+  fi
+  echo "-- ${series}_conv  (${legs[*]})"
+  clog="$LOG_DIR/${series}_conv.check.log"
+  dirs=()
+  for leg in "${legs[@]}"; do dirs+=( "$EXE_DIR/$leg" ); done
+  # The arguments hold no spaces or globs, so word splitting is what is wanted.
+  # shellcheck disable=SC2086
+  python3 "$CHECK_NORM_CONV" --label "$series" ${checkargs//PAR_DIR/$PAR_DIR} \
+    "${dirs[@]}" >"$clog" 2>&1
+  rc=$?
+  rows=$(rows_of "$clog")
+  result_line="$(grep -m1 '^RESULT:' "$clog" | cut -c1-120 || true)"
+  n_ran=$((n_ran + 1))
+  if [[ "$rc" -gt 2 || "$rc" == 2 ]]; then
+    record "CANNOT-RUN" "${series}_conv" 1 "-" "$rc" "$rows" \
+      "${result_line:-checker could not run; see $clog}"
+    continue
+  fi
+  if [[ "$rows" -le 0 ]]; then
+    record "CANNOT-RUN" "${series}_conv" 1 "-" "$rc" "$rows" "zero rows checked (see $clog)"
+    continue
+  fi
+  detail=""
+  [[ "$rc" == "$want_rc" ]] || detail="exit $rc != recorded $want_rc"
+  [[ "$rows" == "$want_rows" ]] || detail="$detail${detail:+; }rows=$rows != recorded $want_rows"
+  if [[ "$rc" == 1 && "$want_rc" != 1 ]]; then
+    record "REGRESSION" "${series}_conv" 1 "-" "$rc" "$rows" "${result_line:-order below floor}${detail:+ -- $detail}"
+  elif [[ -n "$detail" ]]; then
+    record "DRIFT" "${series}_conv" 1 "-" "$rc" "$rows" "$detail -- ${result_line:-}"
+  else
+    record "PASS" "${series}_conv" 1 "-" "$rc" "$rows" "${result_line:-}"
   fi
 done
 

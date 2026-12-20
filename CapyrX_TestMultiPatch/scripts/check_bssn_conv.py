@@ -10,10 +10,10 @@ identically zero. The discrete constraint norm therefore IS the truncation error
 and converges to zero at the evolution order. Unlike check_wave_conv.py (which
 differences the evolved field across resolutions because its pulse has no
 closed-form solution), here the exact answer is known to be 0, so the order comes
-DIRECTLY from the norm ratios across N = 16/32/64:
+DIRECTLY from the norm ratios across N = 16/32/64 (or two of them):
 
     E(N)  = || ham ||_2   (RMS over a point's OWNER patch only, per band),
-    order = log2( E(N) / E(2N) ).
+    order = log( E(N_coarse) / E(N_fine) ) / log( N_fine / N_coarse ).
 
 No cross-resolution vertex matching is needed -- each resolution's norm stands on
 its own -- but every run is taken to the SAME physical time t = 2.0 so the
@@ -47,7 +47,11 @@ Gate (mirrors the run_checks.sh contract of check_wave_conv.py)
 Exit codes
     0  orders meet their floors and the seam ratios are bounded and not growing
     1  an order is below its floor, or a seam ratio is unbounded / growing
-    2  could not run: <3 resolutions, a band empty, or too few owner points
+    2  could not run: fewer than 2 or more than 3 resolutions, two at the same
+       N, a band empty, or too few owner points
+
+With two resolutions the single pair is the gated pair, and the seam ratios
+are compared between the two.
 """
 
 import argparse
@@ -188,10 +192,10 @@ def process_resolution(ham_path, causal_speed, final_time,
     return res
 
 
-def pair_order(coarse, fine, quantity):
-    ec = getattr(coarse, quantity)()
-    ef = getattr(fine, quantity)()
-    return order(ec, 1.0, ef, 2.0)
+def pair_order(coarse, fine, band, quantity):
+    ec = getattr(coarse.bands[band], quantity)()
+    ef = getattr(fine.bands[band], quantity)()
+    return order(ec, coarse.N, ef, fine.N)
 
 
 def main():
@@ -234,8 +238,10 @@ def main():
     print("=" * 78)
 
     cannot = []
-    if len(resolutions) < 3:
-        cannot.append("need 3 resolutions (N, 2N, 4N) for a coarse + fine pair")
+    if not 2 <= len(resolutions) <= 3:
+        cannot.append(f"need 2 or 3 resolutions, got {len(resolutions)}")
+    if len({r.N for r in resolutions}) != len(resolutions):
+        cannot.append("two resolutions share the same N")
     total_owner = 0
     for r in resolutions:
         n = r.bands["global"].n
@@ -259,31 +265,26 @@ def main():
         print("RESULT: CANNOT-RUN -- " + "; ".join(cannot))
         sys.exit(2)
 
-    rc, rm, rf = resolutions  # coarse, mid, fine
+    rc, rf = resolutions[0], resolutions[-1]
+    ns = [r.N for r in resolutions]
+    head = "".join(f" {'N=' + str(n):>11s}" for n in ns)
+    pairs = "".join(f" {'ord ' + str(a) + '->' + str(b):>13s}"
+                    for a, b in zip(ns, ns[1:]))
 
-    print()
-    print(f"{'band':12s} {'||ham|| N=16':>13s} {'N=32':>11s} {'N=64':>11s} "
-          f"{'ord c':>7s} {'ord f':>7s}")
-    orders_ham = {}
-    for b in BANDS:
-        oc = pair_order(rc.bands[b], rm.bands[b], "rms_ham")
-        of = pair_order(rm.bands[b], rf.bands[b], "rms_ham")
-        orders_ham[b] = (oc, of)
-        print(f"{b:12s} {rc.bands[b].rms_ham():13.4e} "
-              f"{rm.bands[b].rms_ham():11.4e} {rf.bands[b].rms_ham():11.4e} "
-              f"{oc:7.3f} {of:7.3f}")
-
-    print()
-    print(f"{'band':12s} {'||mom|| N=16':>13s} {'N=32':>11s} {'N=64':>11s} "
-          f"{'ord c':>7s} {'ord f':>7s}")
-    orders_mom = {}
-    for b in BANDS:
-        oc = pair_order(rc.bands[b], rm.bands[b], "rms_mom")
-        of = pair_order(rm.bands[b], rf.bands[b], "rms_mom")
-        orders_mom[b] = (oc, of)
-        print(f"{b:12s} {rc.bands[b].rms_mom():13.4e} "
-              f"{rm.bands[b].rms_mom():11.4e} {rf.bands[b].rms_mom():11.4e} "
-              f"{oc:7.3f} {of:7.3f}")
+    orders = {}
+    for quantity, label in (("rms_ham", "||ham||"), ("rms_mom", "||mom||")):
+        print()
+        print(f"{label + ' band':12s}{head}{pairs}")
+        orders[quantity] = {}
+        for b in BANDS:
+            os_ = [pair_order(lo, hi, b, quantity)
+                   for lo, hi in zip(resolutions, resolutions[1:])]
+            orders[quantity][b] = os_
+            print(f"{b:12s}" +
+                  "".join(f" {getattr(r.bands[b], quantity)():11.4e}"
+                          for r in resolutions) +
+                  "".join(f" {o:13.3f}" for o in os_))
+    orders_ham = {b: (o[0], o[-1]) for b, o in orders["rms_ham"].items()}
 
     print()
     print("seam-band vs interior norm ratio (R1/R2 no-growth gate, ||ham||):")
@@ -297,7 +298,6 @@ def main():
     if of < args.order_floor:
         fail.append(f"causal ham order {of:.3f} < floor {args.order_floor}")
 
-    int_c = rm.bands["interior"].rms_ham()  # mid for coarse pair denominator
     int_f = rf.bands["interior"].rms_ham()
     int_c0 = rc.bands["interior"].rms_ham()
     for key, name in (("r2", "R2"), ("r1", "R1")):

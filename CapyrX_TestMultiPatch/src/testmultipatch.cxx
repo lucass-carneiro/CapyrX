@@ -667,6 +667,23 @@ extern "C" void CapyrX_TestMultiPatch_Check_Parameters(CCTK_ARGUMENTS) {
         "smooth_sentinel} to CapyrX_TestOuterBC::... if this parameter file "
         "sets them.");
   }
+
+  if (conv_norms) {
+    const auto *const max_num_levels = static_cast<const CCTK_INT *>(
+        CCTK_ParameterGet("max_num_levels", "CarpetX", nullptr));
+    if (max_num_levels == nullptr) {
+      CCTK_ERROR("Cannot read the parameter CarpetX::max_num_levels");
+    }
+    if (*max_num_levels > 1) {
+      CCTK_VERROR("CarpetX::max_num_levels = %d, but "
+                  "CapyrX_TestMultiPatch::conv_norms supports only a single "
+                  "refinement level. Its norms count each point in the box "
+                  "that owns it, which assumes that every box face is either "
+                  "a patch boundary or shared with another box of the same "
+                  "level; a refinement boundary is neither.",
+                  int(*max_num_levels));
+    }
+  }
 }
 
 } // namespace CapyrX::TestMultiPatch

@@ -1,0 +1,78 @@
+# Evolution convergence leg: Llama, 20 cells, to t = 1.
+#
+# One of the 20/40 legs of the conv_wave_llama series of run_checks.sh, judged
+# by check_norm_conv.py from CarpetX's norms of the exact-solution error. The
+# geometry is that of CapyrX_WaveToy_SecondOrder's gauss_3 test: a Gaussian of
+# width 0.5 evolves through the cube<->wedge seam at r = 1 and stays far from
+# the outer boundary at r = 4, where u is about 1e-8 at t = 1. It is centred
+# off the origin so that its angular derivatives on the wedges, and with them
+# the Jacobian-derivative terms of project_second, do not vanish.
+# dt = dtfac * dx_cube = 1/(2 N), so cctk_itlast = 2 N reaches t = 1 at both
+# resolutions.
+
+ActiveThorns = "
+    CapyrX_MultiPatch
+    CapyrX_WaveToy_SecondOrder
+    CarpetX
+    CoordinatesX
+    IOUtil
+    ODESolvers
+"
+
+Cactus::presync_mode = "presync-only"
+
+CarpetX::poison_undefined_values = yes
+
+CarpetX::blocking_factor_x = 1
+CarpetX::blocking_factor_y = 1
+CarpetX::blocking_factor_z = 1
+
+CarpetX::max_num_levels = 1
+
+ODESolvers::method = "RK4"
+CarpetX::dtfac     = 0.25
+
+CapyrX_MultiPatch::patch_system   = "Llama"
+CapyrX_MultiPatch::slave_overlap  = no
+CapyrX_MultiPatch::patch_overlap  = 2
+
+CapyrX_MultiPatch::inner_boundary_radius = 1.0
+CapyrX_MultiPatch::outer_boundary_radius = 4.0
+CapyrX_MultiPatch::angular_cells         = 20
+CapyrX_MultiPatch::radial_cells          = 20
+CapyrX_MultiPatch::cartesian_ncells_i    = 20
+CapyrX_MultiPatch::cartesian_ncells_j    = 20
+CapyrX_MultiPatch::cartesian_ncells_k    = 20
+
+CarpetX::ghost_size          = 3
+CarpetX::interpolation_order = 4
+
+CapyrX_WaveToy_SecondOrder::add_dissipation = no
+CapyrX_WaveToy_SecondOrder::use_newradx     = no
+
+CapyrX_WaveToy_SecondOrder::initial_condition = "Gaussian"
+CapyrX_WaveToy_SecondOrder::amplitude         = 1.0
+CapyrX_WaveToy_SecondOrder::gaussian_width    = 0.5
+CapyrX_WaveToy_SecondOrder::gaussian_x0       = 0.3
+CapyrX_WaveToy_SecondOrder::gaussian_y0       = 0.2
+CapyrX_WaveToy_SecondOrder::gaussian_z0       = 0.1
+
+CarpetX::boundary_x       = "linear extrapolation"
+CarpetX::boundary_y       = "linear extrapolation"
+CarpetX::boundary_z       = "linear extrapolation"
+CarpetX::boundary_upper_x = "linear extrapolation"
+CarpetX::boundary_upper_y = "linear extrapolation"
+CarpetX::boundary_upper_z = "linear extrapolation"
+
+Cactus::terminate   = "iteration"
+Cactus::cctk_itlast = 40
+
+IO::parfile_write = no
+IO::out_dir       = $parfile
+IO::out_every     = 40
+
+CarpetX::out_metadata    = no
+CarpetX::out_performance = no
+
+CarpetX::out_norm_vars          = "CapyrX_WaveToy_SecondOrder::error"
+CarpetX::out_norm_omit_unstable = yes

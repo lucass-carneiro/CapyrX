@@ -1,7 +1,7 @@
 # Main make.code.defn file for thorn TestMultiPatch
 
 # Source files in this directory
-SRCS = testmultipatch.cxx
+SRCS = conv_norms.cxx testmultipatch.cxx
 
 # Subdirectories containing source files
 SUBDIRS =

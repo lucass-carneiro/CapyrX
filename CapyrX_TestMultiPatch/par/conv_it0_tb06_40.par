@@ -1,0 +1,60 @@
+# Iteration-0 convergence leg: Thornburg06, angular_cells = 40.
+#
+# One of the 20/40/80 legs of the conv_it0_tb06 series of run_checks.sh, judged
+# by check_norm_conv.py. CapyrX_TestMultiPatch::conv_norms writes the norms of
+# the interpatch interpolation error and of the project_first/project_second
+# derivative errors of the standing wave, leaving out the points within
+# conv_norms_outer_band cells of an outer face: interpatch ghosts there take
+# donor values from outer-boundary ghosts, which hold the Dirichlet sentinel.
+
+ActiveThorns = "
+    CarpetX
+    IOUtil
+    CoordinatesX
+    CapyrX_MultiPatch
+    CapyrX_TestMultiPatch
+"
+
+Cactus::presync_mode = "mixed-error"
+
+Cactus::terminate   = "iteration"
+Cactus::cctk_itlast = 0
+
+CarpetX::poison_undefined_values = yes
+
+CarpetX::blocking_factor_x = 1
+CarpetX::blocking_factor_y = 1
+CarpetX::blocking_factor_z = 1
+
+CarpetX::max_num_levels = 1
+
+CarpetX::ghost_size          = 3
+CarpetX::interpolation_order = 4
+
+CapyrX_MultiPatch::patch_system  = "Thornburg06"
+CapyrX_MultiPatch::patch_overlap = 2
+CapyrX_MultiPatch::inner_boundary_radius = 1.0
+CapyrX_MultiPatch::outer_boundary_radius = 4.0
+CapyrX_MultiPatch::angular_cells         = 40
+CapyrX_MultiPatch::radial_cells          = 40
+
+CapyrX_TestMultiPatch::test_data             = "standing wave"
+CapyrX_TestMultiPatch::conv_norms            = yes
+CapyrX_TestMultiPatch::conv_norms_outer_band = 4
+
+CarpetX::boundary_x       = "dirichlet"
+CarpetX::boundary_y       = "dirichlet"
+CarpetX::boundary_z       = "dirichlet"
+CarpetX::boundary_upper_x = "dirichlet"
+CarpetX::boundary_upper_y = "dirichlet"
+CarpetX::boundary_upper_z = "dirichlet"
+
+IO::parfile_write = no
+IO::out_dir       = $parfile
+IO::out_every     = 1
+
+CarpetX::out_performance = no
+CarpetX::out_metadata    = no
+
+CarpetX::out_tsv      = yes
+CarpetX::out_tsv_vars = "CapyrX_TestMultiPatch::conv_norms"

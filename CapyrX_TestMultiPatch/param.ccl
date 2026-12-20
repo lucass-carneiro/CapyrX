@@ -44,3 +44,12 @@ CCTK_REAL kz "standing wave kz"
 BOOLEAN run_outer_bc_tests "Run the outer-boundary NaN-injection and smooth-field (Channel 1) A/B diagnostics -- requires CapyrX_TestOuterBC in ActiveThorns"
 {
 } "no"
+
+BOOLEAN conv_norms "Compute the norms of the interpolation and derivative errors used by the convergence tests"
+{
+} "no"
+
+INT conv_norms_outer_band "Leave out of the norms the points within this many cells of an outer face"
+{
+  2:* :: "at least the points whose derivative stencils read outer ghosts"
+} 4

@@ -92,3 +92,35 @@ SCHEDULE CapyrX_TestMultiPatch_write_color IN CapyrX_TestMultiPatch_Color
   SYNC: color
   SYNC: owner
 } "Fill patch colors"
+
+
+
+# Convergence norms
+#
+# Reset and Report are global because Accumulate runs once per tile and can
+# know neither that it is the first nor that it is the last.
+STORAGE: conv_norms
+
+if (conv_norms) {
+  SCHEDULE CapyrX_TestMultiPatch_ResetConvNorms AT initial AFTER CapyrX_TestMultiPatch_DerivError
+  {
+    LANG: C
+    OPTIONS: global
+  } "Clear the convergence-norm accumulator"
+
+  SCHEDULE CapyrX_TestMultiPatch_AccumulateConvNorms AT initial AFTER CapyrX_TestMultiPatch_ResetConvNorms
+  {
+    LANG: C
+    READS: interp(everywhere)
+    READS: dfdx(interior) dfdy(interior) dfdz(interior)
+    READS: d2fdx2(interior) d2fdy2(interior) d2fdz2(interior)
+    READS: d2fdxy(interior) d2fdxz(interior) d2fdyz(interior)
+  } "Accumulate the interpolation and derivative error norms"
+
+  SCHEDULE CapyrX_TestMultiPatch_ReportConvNorms AT initial AFTER CapyrX_TestMultiPatch_AccumulateConvNorms
+  {
+    LANG: C
+    OPTIONS: global
+    WRITES: conv_norms
+  } "Reduce the convergence norms over all ranks and print them"
+}

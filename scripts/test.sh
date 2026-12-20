@@ -57,8 +57,9 @@ for test_dir in "${ONEPROC_DIR}" "${TWOPROC_DIR}"; do
     fi
 done
 
-# The outer-boundary cells of run_checks.sh, judged by the independent Python
-# checkers rather than against stored references
+# Cells of run_checks.sh judged by the independent Python checkers rather than
+# against stored references: the outer-boundary cells, and the convergence
+# series sized for CI (scripts/convergence.sh runs the full ones)
 OUTER_BC_CELLS="
     nan_dirichlet_ghost nan_neumann_ghost_and_interior nan_neumann_interior
     nan_neumann_ghost_overlap nan_neumann_ghost_overlap_order4
@@ -68,13 +69,21 @@ OUTER_BC_CELLS="
     smooth_z_neumann smooth_z_linextrap smooth_z_none
     smooth_p_neumann smooth_p_linextrap smooth_p_none
     smooth_o_neumann smooth_o_linextrap smooth_o_none"
+CONVERGENCE_CELLS="
+    conv_it0_cs_40 conv_it0_cs_80 conv_it0_cs_160
+    conv_it0_tb06_20 conv_it0_tb06_40 conv_it0_tb06_80
+    conv_it0_llama_40 conv_it0_llama_80 conv_it0_llama_160
+    conv_it0_tc_40 conv_it0_tc_80 conv_it0_tc_160
+    conv_wave_llama_20 conv_wave_llama_40
+    llama_smooth_16 llama_smooth_32 llama_smooth_64
+    llama_bssn_16 llama_bssn_32"
 CHECKS_DIR="${WORKSPACE}/run_checks"
 mkdir -p "${CHECKS_DIR}"
 if ! CACTUS_SIM="${PWD}/exe/cactus_sim" EXE_DIR="${CHECKS_DIR}" \
-     CELLS="$(echo ${OUTER_BC_CELLS})" RANKS=1 MPIEXEC=mpiexec \
+     CELLS="$(echo ${OUTER_BC_CELLS} ${CONVERGENCE_CELLS})" RANKS=1 MPIEXEC=mpiexec \
      MPI_ARGS='--bind-to none' OMP_NUM_THREADS=2 \
      bash "${CAPYRXSPACE}/CapyrX_TestMultiPatch/scripts/run_checks.sh"; then
-    echo 'FAILURE: run_checks.sh outer-boundary cells'
+    echo 'FAILURE: run_checks.sh outer-boundary and convergence cells'
     for log in "${CHECKS_DIR}"/run_checks_logs/*.check.log; do
         echo "Check log ${log}:"
         cat "${log}"

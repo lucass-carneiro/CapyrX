@@ -1,0 +1,47 @@
+name: Convergence
+
+# The full convergence series of CapyrX_TestMultiPatch/scripts/run_checks.sh.
+# They take hours, so they run only when started by hand; CI runs the
+# CI-sized series on every push (scripts/test.sh). The cube-AMR series (amrconv)
+# is not here: its four legs take ~5 h at two threads and its checker needs all of
+# them in one run, which does not fit the 6 h job limit with the build.
+on:
+  workflow_dispatch:
+
+jobs:
+  run-checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: sconv-wconv
+            cells: >-
+              llama_smooth_16 llama_smooth_32 llama_smooth_64
+              llama_wave_16 llama_wave_32 llama_wave_64
+          - series: abconv
+            cells: >-
+              llama_ab_wave_16 llama_ab_wave_32 llama_ab_wave_64
+              tb06_ab_wave_16 tb06_ab_wave_32 tb06_ab_wave_64
+          - series: bssnconv
+            cells: >-
+              llama_bssn_16 llama_bssn_32 llama_bssn_64
+    name: run-checks (${{matrix.series}})
+    env:
+      ACCELERATOR: cpu
+      REAL_PRECISION: real64
+      MODE: optimize
+      CELLS: ${{matrix.cells}}
+    runs-on: ubuntu-latest
+    container: einsteintoolkit/carpetx:cpu-real64
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Cactus
+        run: /bin/bash $GITHUB_WORKSPACE/scripts/download.sh
+
+      - name: Build Cactus
+        run: /bin/bash $GITHUB_WORKSPACE/scripts/build.sh
+
+      - name: Run the convergence series
+        run: /bin/bash $GITHUB_WORKSPACE/scripts/convergence.sh

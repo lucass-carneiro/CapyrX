@@ -34,9 +34,9 @@ extern "C" void CapyrX_WaveToy_SecondOrder_Initial(CCTK_ARGUMENTS) {
         grid.nghostzones,
         [=] CCTK_DEVICE(const PointDesc &p) CCTK_ATTRIBUTE_ALWAYS_INLINE {
           const auto t{cctk_time};
-          const auto x{vcoordx(p.I)};
-          const auto y{vcoordy(p.I)};
-          const auto z{vcoordz(p.I)};
+          const auto x{vcoordx(p.I) - gaussian_x0};
+          const auto y{vcoordy(p.I) - gaussian_y0};
+          const auto z{vcoordz(p.I) - gaussian_z0};
 
           u(p.I) = gauss::u(amplitude, gaussian_width, t, x, y, z);
           rho(p.I) = gauss::rho(amplitude, gaussian_width, t, x, y, z);

@@ -50,6 +50,21 @@ CCTK_REAL gaussian_width "width of Gaussian"
   (0:* :: ""
 } 1.0
 
+CCTK_REAL gaussian_x0 "x coordinate of the centre of the Gaussian"
+{
+  *:* :: ""
+} 0.0
+
+CCTK_REAL gaussian_y0 "y coordinate of the centre of the Gaussian"
+{
+  *:* :: ""
+} 0.0
+
+CCTK_REAL gaussian_z0 "z coordinate of the centre of the Gaussian"
+{
+  *:* :: ""
+} 0.0
+
 CCTK_REAL quad_gaussian_R0 "quadrupolar Gaussian R0"
 {
   *:* :: ""

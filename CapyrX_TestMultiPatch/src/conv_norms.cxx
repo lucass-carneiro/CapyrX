@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace CapyrX::TestMultiPatch {
@@ -24,6 +25,7 @@ struct Norms {
   std::array<long long, nquantities> count{};
   std::array<double, nquantities> sumsq{};
   std::array<double, nquantities> max{};
+  long long outer_errors{0};
   long long npoints{0};
   long long expected_npoints{0};
 
@@ -39,6 +41,7 @@ struct Norms {
       sumsq[q] += other.sumsq[q];
       max[q] = std::max(max[q], other.max[q]);
     }
+    outer_errors += other.outer_errors;
     npoints += other.npoints;
     expected_npoints += other.expected_npoints;
   }
@@ -83,7 +86,7 @@ extern "C" void CapyrX_TestMultiPatch_AccumulateConvNorms(CCTK_ARGUMENTS) {
     // where they lie beyond the patch, and a vertex plane shared by two
     // adjacent boxes belongs to the upper one.
     int beyond_interpatch = 0;
-    bool near_outer = false;
+    int outer_distance = conv_norms_outer_band;
     for (int d = 0; d < Loop::dim; ++d) {
       const int i = p.I[d];
       const int ng = grid.nghostzones[d];
@@ -100,32 +103,31 @@ extern "C" void CapyrX_TestMultiPatch_AccumulateConvNorms(CCTK_ARGUMENTS) {
       if (is_interpatch_face[2 * d]) {
         beyond_interpatch += dist_lo < 0;
       } else {
-        near_outer |= dist_lo < conv_norms_outer_band;
+        outer_distance = std::min(outer_distance, dist_lo);
       }
       if (is_interpatch_face[2 * d + 1]) {
         beyond_interpatch += dist_hi < 0;
       } else {
-        near_outer |= dist_hi < conv_norms_outer_band;
+        outer_distance = std::min(outer_distance, dist_hi);
       }
     }
 
     ++local.npoints;
 
-    // Interpatch ghosts close to an outer face take donor values from the
-    // outer-boundary ghosts, which hold the Dirichlet sentinel.
-    if (near_outer) {
-      return;
-    }
-
-    if (beyond_interpatch == 0) {
+    if (outer_distance < 0) {
+      // A boundary override here would also change nearby interpatch donors.
+      const auto tol = 32 * std::numeric_limits<CCTK_REAL>::epsilon() *
+                       std::max(CCTK_REAL(1), std::abs(u(p.I)));
+      local.outer_errors += !(interp(p.I) <= tol);
+    } else if (beyond_interpatch != 0) {
+      local.add(beyond_interpatch == 1 ? 0 : 1, interp(p.I));
+    } else if (outer_distance >= conv_norms_outer_band) {
       for (const auto &gf : {dfdx, dfdy, dfdz}) {
         local.add(2, gf(p.I));
       }
       for (const auto &gf : {d2fdx2, d2fdy2, d2fdz2, d2fdxy, d2fdxz, d2fdyz}) {
         local.add(3, gf(p.I));
       }
-    } else {
-      local.add(beyond_interpatch == 1 ? 0 : 1, interp(p.I));
     }
   });
 
@@ -139,6 +141,7 @@ extern "C" void CapyrX_TestMultiPatch_ReportConvNorms(CCTK_ARGUMENTS) {
   std::vector<long long> counts(norms.count.begin(), norms.count.end());
   counts.push_back(norms.npoints);
   counts.push_back(norms.expected_npoints);
+  counts.push_back(norms.outer_errors);
   MPI_Allreduce(MPI_IN_PLACE, counts.data(), counts.size(), MPI_LONG_LONG,
                 MPI_SUM, MPI_COMM_WORLD);
   std::copy(counts.begin(), counts.begin() + nquantities, norms.count.begin());
@@ -148,6 +151,13 @@ extern "C" void CapyrX_TestMultiPatch_ReportConvNorms(CCTK_ARGUMENTS) {
                 MPI_SUM, MPI_COMM_WORLD);
   MPI_Allreduce(MPI_IN_PLACE, norms.max.data(), nquantities, MPI_DOUBLE,
                 MPI_MAX, MPI_COMM_WORLD);
+
+  if (counts.at(nquantities + 2) != 0) {
+    CCTK_VERROR(
+        "SYNC changed the analytic test data at %lld physical ghost "
+        "points. Leave CarpetX boundary conditions unset for test_data.",
+        counts.at(nquantities + 2));
+  }
 
   if (norms.npoints != norms.expected_npoints) {
     CCTK_VERROR("Counted %lld points, but the patches hold %lld: some points "

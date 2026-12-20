@@ -11,3 +11,16 @@ Licence      : LGPL
 1. Purpose
 
 Test the CapyrX_MultiPatch thorn interfaces and coordinate systems
+
+2. Analytic data at physical boundaries
+
+For smooth-field tests, leave CarpetX boundary conditions unset for
+CapyrX_TestMultiPatch::test_data. The thorn evaluates the selected analytic
+field on the interior and physical ghosts, including mixed corners. SYNC
+fills pure interpatch ghosts, which start at 1138 to expose missing fills.
+Use per-group boundary conditions for other fields as in par/conv_it0_cs_40.par.
+
+With conv_norms enabled, the thorn checks the physical ghosts after SYNC
+and measures interpolation on all pure interpatch ghosts. The parameter
+conv_norms_outer_band applies only to derivatives. Its default of two cells
+excludes stencils that read physical ghosts directly.

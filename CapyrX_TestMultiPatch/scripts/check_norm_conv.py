@@ -21,9 +21,10 @@ Sources
              interp_edge_{rms,max}  interp on interpatch edge/corner ghosts
              d1_{rms,max}           first-derivative errors, valid points
              d2_{rms,max}           second-derivative errors, valid points
-           The thorn leaves out every point within conv_norms_outer_band
-           cells of an outer face. A quantity with no values (TwoCubes has
-           no edge ghosts) is absent, and gating it is a could-not-run.
+           Interpolation includes all pure interpatch ghosts. Only derivative
+           norms exclude conv_norms_outer_band cells next to physical faces.
+           A quantity with no values (TwoCubes has no edge ghosts) is absent,
+           and gating it is a could-not-run.
   carpetx  a CarpetX norm file (norms/<group>.tsv, from CarpetX::out_norm_vars).
            Quantities <var>_rms (the L2norm column) and <var>_max (maxabs),
            for every variable of the group, at the last output time, which

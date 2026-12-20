@@ -313,31 +313,41 @@ extern "C" void CapyrX_TestMultiPatch_write_test_data(CCTK_ARGUMENTS) {
   DECLARE_CCTK_ARGUMENTSX_CapyrX_TestMultiPatch_write_test_data;
   DECLARE_CCTK_PARAMETERS;
 
-  if (CCTK_Equals(test_data, "standing wave")) {
-    grid.loop_int_device<0, 0, 0>(
-        grid.nghostzones,
-        [=] CCTK_DEVICE(const Loop::PointDesc &p) CCTK_ATTRIBUTE_ALWAYS_INLINE {
-          const auto t{cctk_time};
-          const auto x{vcoordx(p.I)};
-          const auto y{vcoordy(p.I)};
-          const auto z{vcoordz(p.I)};
-
-          u(p.I) = standing_wave(A, kx, ky, kz, t, x, y, z);
-        });
-
-  } else if (CCTK_Equals(test_data, "parabola")) {
-    grid.loop_int_device<0, 0, 0>(grid.nghostzones,
-                                  [=] CCTK_DEVICE(const Loop::PointDesc &p)
-                                      CCTK_ATTRIBUTE_ALWAYS_INLINE {
-                                        const auto x{vcoordx(p.I)};
-                                        const auto y{vcoordy(p.I)};
-                                        const auto z{vcoordz(p.I)};
-
-                                        u(p.I) = parabola(x, y, z);
-                                      });
-  } else {
+  const bool wave = CCTK_Equals(test_data, "standing wave");
+  if (!wave && !CCTK_Equals(test_data, "parabola")) {
     CCTK_VERROR("Unknown test data type %s", test_data);
   }
+
+  std::array<CCTK_INT, 2 * Loop::dim> is_interpatch_face{};
+  if (CCTK_IsFunctionAliased("MultiPatch_GetBoundarySpecification2")) {
+    MultiPatch_GetBoundarySpecification2(grid.patch, 2 * Loop::dim,
+                                         is_interpatch_face.data());
+  }
+
+  grid.loop_all_device<0, 0, 0>(
+      grid.nghostzones,
+      [=] CCTK_DEVICE(const Loop::PointDesc &p) CCTK_ATTRIBUTE_ALWAYS_INLINE {
+        // Mark only points that interpatch SYNC must overwrite.
+        bool interpatch = false;
+        bool outer = false;
+        for (int d = 0; d < Loop::dim; ++d) {
+          if (p.NI[d] != 0) {
+            const bool ip = is_interpatch_face[2 * d + (p.NI[d] > 0)];
+            interpatch |= ip;
+            outer |= !ip;
+          }
+        }
+        if (interpatch && !outer) {
+          u(p.I) = 1138;
+          return;
+        }
+
+        const auto x = vcoordx(p.I);
+        const auto y = vcoordy(p.I);
+        const auto z = vcoordz(p.I);
+        u(p.I) = wave ? standing_wave(A, kx, ky, kz, cctk_time, x, y, z)
+                      : parabola(x, y, z);
+      });
 }
 
 extern "C" void CapyrX_TestMultiPatch_compute_interp_error(CCTK_ARGUMENTS) {
@@ -379,8 +389,7 @@ extern "C" void CapyrX_TestMultiPatch_compute_interp_error(CCTK_ARGUMENTS) {
   }
 }
 
-// Outer-boundary ghosts hold the Dirichlet sentinel rather than test data, so
-// derivative errors at points whose stencil reads them are meaningless.
+// Measure derivatives only where the stencil needs no prescribed outer data.
 static inline auto CCTK_ATTRIBUTE_ALWAYS_INLINE CCTK_HOST CCTK_DEVICE
 reads_outer_ghosts(const Loop::PointDesc &p,
                    const Loop::vect<int, Loop::dim> &lbnd,

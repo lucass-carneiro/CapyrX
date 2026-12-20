@@ -38,8 +38,8 @@ SCHEDULE CapyrX_TestMultiPatch_Check_Parameters AT paramcheck
 SCHEDULE CapyrX_TestMultiPatch_write_test_data IN CapyrX_TestMultiPatch_InterpError
 {
   LANG: C
-  READS: CoordinatesX::vertex_coords(interior)
-  WRITES: test_data(interior)
+  READS: CoordinatesX::vertex_coords(everywhere)
+  WRITES: test_data(everywhere)
   SYNC: test_data
 } "Fill test data"
 
@@ -111,7 +111,7 @@ if (conv_norms) {
   SCHEDULE CapyrX_TestMultiPatch_AccumulateConvNorms AT initial AFTER CapyrX_TestMultiPatch_ResetConvNorms
   {
     LANG: C
-    READS: interp(everywhere)
+    READS: interp(everywhere) u(everywhere)
     READS: dfdx(interior) dfdy(interior) dfdz(interior)
     READS: d2fdx2(interior) d2fdy2(interior) d2fdz2(interior)
     READS: d2fdxy(interior) d2fdxz(interior) d2fdyz(interior)

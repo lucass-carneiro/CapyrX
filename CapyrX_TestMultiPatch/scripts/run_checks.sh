@@ -500,12 +500,11 @@ BSSN_CONV=(
 #   (floor 2.5) and its RMS, over a band of width ~h, at 3.5 (floor 3.0).
 #   The cs and llama ladders stop at 120 to fit a CI runner's 16 GB: at 160 their
 #   peaks are 19 and 14 GiB.
-#   Measured 2026-12, this machine, 1 rank, finest pair (rms / max):
-#     cs    interp face 4.98/4.95, edge 4.86/5.00, d1 3.93/4.17, d2 4.01/4.02
-#     tb06  interp face 4.82/4.78, edge 6.71/5.91, d1 3.77/3.55, d2 3.76/3.85
-#     llama interp face 4.91/4.99, edge 5.20/4.95, d1 3.91/3.95, d2 3.53/2.74
-#     tc    interp face 4.77/4.90,                 d1 3.97/3.99, d2 3.99/3.42
-#   The counts are identical at 2 ranks; the sums differ by < 1e-15 relative.
+#   Measured with analytic outer data, 1 rank, finest pair (rms / max):
+#     cs    interp face 5.07/5.17, edge 4.86/5.00, d1 3.95/3.88, d2 4.01/4.03
+#     tb06  interp face 4.95/4.71, edge 6.62/6.56, d1 3.83/3.52, d2 3.82/3.94
+#     llama interp face 4.89/4.99, edge 5.19/4.95, d1 3.92/4.01, d2 3.54/2.74
+#     tc    interp face 4.80/4.90,                 d1 3.98/3.93, d2 3.99/3.42
 #   WaveToy: 4th-order FD + RK4, but next to a seam the RHS error is O(h^3) for
 #   the same reason as the it-0 second derivatives, so the same floors: rms 3.0,
 #   max 2.5. The Gaussian is off centre, because a centred one has no angular
@@ -515,10 +514,10 @@ BSSN_CONV=(
 IT0_GATES="--gate interp_face_rms:4.5 --gate interp_face_max:4.5 --gate d1_rms:3.0 --gate d1_max:3.0 --gate d2_rms:3.0 --gate d2_max:2.5"
 IT0_EDGE_GATES="--gate interp_edge_rms:4.5 --gate interp_edge_max:4.5"
 NORM_CONV=(
-  "conv_it0_cs|conv_it0_cs_40,conv_it0_cs_80,conv_it0_cs_120|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|127484109"
-  "conv_it0_tb06|conv_it0_tb06_20,conv_it0_tb06_40,conv_it0_tb06_80|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|33131034"
-  "conv_it0_llama|conv_it0_llama_40,conv_it0_llama_80,conv_it0_llama_120|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|92837349"
-  "conv_it0_tc|conv_it0_tc_40,conv_it0_tc_80,conv_it0_tc_160|--source thorn --n-param cartesian_ncells_j $IT0_GATES|0|37579956"
+  "conv_it0_cs|conv_it0_cs_40,conv_it0_cs_80,conv_it0_cs_120|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|130246641"
+  "conv_it0_tb06|conv_it0_tb06_20,conv_it0_tb06_40,conv_it0_tb06_80|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|35358498"
+  "conv_it0_llama|conv_it0_llama_40,conv_it0_llama_80,conv_it0_llama_120|--source thorn $IT0_GATES $IT0_EDGE_GATES|0|95599881"
+  "conv_it0_tc|conv_it0_tc_40,conv_it0_tc_80,conv_it0_tc_160|--source thorn --n-param cartesian_ncells_j $IT0_GATES|0|41036304"
   "conv_wave_llama|conv_wave_llama_20,conv_wave_llama_40|--source carpetx --group capyrx_wavetoy_secondorder-error --par-dir PAR_DIR --gate u_error_rms:3.0 --gate u_error_max:2.5 --gate rho_error_rms:3.0 --gate rho_error_max:2.5|0|2"
 )
 # TSV group names emitted by each kind of run. The glob covers the per-rank

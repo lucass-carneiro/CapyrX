@@ -13,7 +13,7 @@ error falls as the grid is refined, separately on the two interface families:
 Mechanism (no thorn change needed -- the machinery is always on)
 ---------------------------------------------------------------
 CapyrX_TestMultiPatch's InterpError group, scheduled AT initial, writes an
-analytic field into test_data(interior) and runs ONE interpatch SYNC, so
+analytic field on the interior and physical ghosts and runs one SYNC, so
 test_data's interpatch ghosts hold the interpolated fill. We read `u` (group
 `test_data`, column 12) directly and recompute the exact analytic field at each
 ghost's vertex coords here: error = |u - exact|.
@@ -65,11 +65,9 @@ Donor availability at the 6 face-centre axis points (design 9.4)
 ---------------------------------------------------------------
 At each (+-R,0,0)/(0,+-R,0)/(0,0,+-R) the sphere only touches the cube face and
 the cube-side bracket is one-sided -- the spot most at risk of a dropped donor.
-The run uses poison_undefined_values=yes, so a genuinely unfilled interpatch
-ghost aborts the run; here we additionally assert, per axis, that at least one
-near-axis R2 face ghost exists near r=R and that every R2 face ghost's error is
-finite and below --donor-bound (a dropped donor would leave the dirichlet
-sentinel ~1138, not a sub-unity error).
+A missed interpatch fill leaves the pre-SYNC marker 1138. Require at least one
+near-axis R2 face ghost near r=R on each axis and a finite error below
+--donor-bound on every R2 face ghost.
 
 Exit codes (match the run_checks.sh contract)
     0  both families reach finest-pair order >= --order-floor AND donors OK
@@ -331,7 +329,7 @@ def main():
                          "O(h^(order+1)), so order 4 -> nominal 5)")
     ap.add_argument("--donor-bound", type=float, default=0.5,
                     help="max |error| allowed at an R2 face ghost; above this a "
-                         "donor is presumed dropped (dirichlet sentinel leaks in)")
+                         "donor is presumed dropped")
     ap.add_argument("--max-examples", type=int, default=10)
     args = ap.parse_args()
     process_resolution.donor_bound = args.donor_bound

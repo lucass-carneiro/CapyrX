@@ -50,12 +50,14 @@ CapyrX_MultiPatch::cartesian_ncells_i = 8
 CapyrX_MultiPatch::cartesian_ncells_j = 8
 CapyrX_MultiPatch::cartesian_ncells_k = 8
 
-CarpetX::boundary_x       = "dirichlet"
-CarpetX::boundary_y       = "dirichlet"
-CarpetX::boundary_z       = "dirichlet"
-CarpetX::boundary_upper_x = "dirichlet"
-CarpetX::boundary_upper_y = "dirichlet"
-CarpetX::boundary_upper_z = "dirichlet"
+# Preserve analytic test_data on physical faces during SYNC.
+$zero_bc = "CapyrX_TestMultiPatch::error CapyrX_TestMultiPatch::color CapyrX_TestMultiPatch::owner"
+CarpetX::dirichlet_x_vars       = $zero_bc
+CarpetX::dirichlet_y_vars       = $zero_bc
+CarpetX::dirichlet_z_vars       = $zero_bc
+CarpetX::dirichlet_upper_x_vars = $zero_bc
+CarpetX::dirichlet_upper_y_vars = $zero_bc
+CarpetX::dirichlet_upper_z_vars = $zero_bc
 
 IO::parfile_write = no
 IO::out_dir       = $parfile

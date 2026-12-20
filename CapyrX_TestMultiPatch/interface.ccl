@@ -14,7 +14,7 @@ CCTK_INT FUNCTION MultiPatch_GetBoundarySpecification2( \
   CCTK_INT OUT ARRAY is_interpatch_boundary)
 USES FUNCTION MultiPatch_GetBoundarySpecification2
 
-CCTK_REAL test_data TYPE=gf TAGS='dependents="interp_error error" dirichlet_values={1138.0 1138.0 1138.0}'
+CCTK_REAL test_data TYPE=gf TAGS='dependents="interp_error error"'
 {
     u
 } "Test grid functions"
@@ -73,8 +73,8 @@ CCTK_REAL owner TYPE=gf
 # Norms of the interpolation and derivative errors, for convergence tests:
 # 0 interp on interpatch face ghosts, 1 interp on interpatch edge and corner
 # ghosts, 2 first-derivative errors and 3 second-derivative errors on valid
-# points. Points within conv_norms_outer_band cells of an outer face are left
-# out. Every point is counted once, whatever the box layout.
+# points. Only the derivatives exclude conv_norms_outer_band cells next to
+# physical faces. Every point is counted once, whatever the box layout.
 CCTK_REAL conv_norms TYPE=array DIM=1 SIZE=4 DISTRIB=constant
 {
   conv_count

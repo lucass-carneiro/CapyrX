@@ -49,7 +49,7 @@ BOOLEAN conv_norms "Compute the norms of the interpolation and derivative errors
 {
 } "no"
 
-INT conv_norms_outer_band "Leave out of the norms the points within this many cells of an outer face"
+INT conv_norms_outer_band "Exclude this many cells next to physical faces from derivative norms"
 {
   2:* :: "at least the points whose derivative stencils read outer ghosts"
-} 4
+} 2

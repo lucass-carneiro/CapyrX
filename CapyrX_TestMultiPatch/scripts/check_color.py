@@ -77,6 +77,7 @@ import argparse
 import math
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 CARTESIAN, PLUS_X, MINUS_X, PLUS_Y, MINUS_Y, PLUS_Z, MINUS_Z = range(7)
@@ -129,6 +130,19 @@ def get_owner_patch(x, y, z, r0, spherical=False):
     if max_idx == 1:
         return PLUS_Y if y > 0.0 else MINUS_Y
     return PLUS_Z if z > 0.0 else MINUS_Z
+
+
+def llama_rounding_alternative(x, y, z, r0, actual):
+    """Test the other owner only if contraction can change the strict r² < R² test."""
+    wedge = get_owner_patch(x, y, z, 0.0)
+    if actual not in (CARTESIAN, wedge):
+        return False
+    # Round the exact product plus addend once, even on Python without math.fma.
+    xx, yy, zz = (Fraction(v) ** 2 for v in (x, y, z))
+    partials = (x * x + y * y, float(xx + Fraction(y * y)), float(yy + Fraction(x * x)))
+    return any((r2 < r0 * r0) == (actual == CARTESIAN)
+               for xy in partials
+               for r2 in (xy + z * z, float(zz + Fraction(xy))))
 
 
 def in_overlap_band(patch, i, j, k, angular_cells, radial_cells, patch_overlap):
@@ -267,6 +281,7 @@ class Report:
         self.total = 0
         self.checked = 0
         self.passed = 0
+        self.slaved = 0
         self.missing_coords = 0
         self.by_kind = {}
 
@@ -288,7 +303,7 @@ class Report:
 
 
 def process_file(color_path, coords_path, r0, r1, angular_cells, radial_cells, report,
-                 pre_sync=False, patch_overlap=0, spherical=False):
+                 pre_sync=False, patch_overlap=0, spherical=False, slave_overlap=False):
     coords = load_global_coords(coords_path)
 
     # With patch_overlap > 0 (repos/CapyrX/CapyrX_MultiPatch/src/cubed_sphere/
@@ -299,7 +314,7 @@ def process_file(color_path, coords_path, r0, r1, angular_cells, radial_cells, r
     # the cartesian patch gains `overlap` extra cells on all three axes (it
     # borders wedges on all six faces). The overlap band is functionally
     # interior to whichever patch(es) now store it -- each patch's own rows
-    # there must still show that patch's own marker, so own_interior below
+    # there can be slaved to another patch, so own_interior below
     # must use these widened extents, not the bare non-overlap cell counts.
     angular_extent = angular_cells + 2 * patch_overlap
     radial_extent = radial_cells + patch_overlap
@@ -334,23 +349,19 @@ def process_file(color_path, coords_path, r0, r1, angular_cells, radial_cells, r
         report.checked += 1
 
         if own_interior:
-            # Geometrically interior to the *patch*. If the patch is a
-            # single AMReX box this row can only be that box's own true
-            # interior, written directly by loop_int_device -- the only
-            # possible correct value is this patch's own marker (INTERIOR,
-            # or OVERLAP if this point also falls in the patch_overlap band
-            # write_color carves out near faces bordering another patch),
-            # independent of any geometric tie-break at shared-interface
-            # vertices.
-            #
-            # If the patch is split across multiple boxes, this same
-            # (patch, i, j, k) can also show up as a *different* box's ghost
-            # copy of that point (component differs) -- ground truth for
-            # that row's own component is still "this patch's own marker",
-            # but only once the intra-patch box exchange has run. Pre-SYNC,
-            # a ghost marker here is the expected, not-yet-refilled state,
-            # not a write_color bug; post-SYNC it means the intra-patch
-            # exchange silently failed to refill it.
+            # Check every box copy, including ghosts refilled after slaving.
+            if slave_overlap:
+                owner = get_owner_patch(vx, vy, vz, r0)
+                if owner != patch:
+                    report.slaved += 1
+                    valid_marker = category == INTERIOR or (patch_overlap > 0 and category == OVERLAP)
+                    if stored_patch == owner and valid_marker:
+                        report.passed += 1
+                    else:
+                        report.flag("WRONG-SLAVED-MARKER",
+                                    (patch, i, j, k, vx, vy, vz, color, "expected patch", owner))
+                    continue
+
             overlap = in_overlap_band(patch, i, j, k, angular_cells, radial_cells, patch_overlap)
             expected_category = OVERLAP if overlap else INTERIOR
             mismatch_kind = "OWN-OVERLAP-MISMATCH" if overlap else "OWN-INTERIOR-MISMATCH"
@@ -541,7 +552,8 @@ def process_file_owner(owner_path, coords_path, r0, r1, angular_cells,
             continue
 
         expected_patch = get_owner_patch(vx, vy, vz, r0, spherical=spherical)
-        if pv == 1 + expected_patch:
+        if pv == 1 + expected_patch or (
+                spherical and llama_rounding_alternative(vx, vy, vz, r0, pv - 1)):
             report.passed += 1
         elif is_corner:
             report.flag("informational: corner/edge ghost from an adjacent donor (overset, expected)"
@@ -566,6 +578,8 @@ def main():
     ap.add_argument("--coords", default=None,
                     help="matching coordinatesx-vertex_coords TSV (auto-detected by default; "
                          "only valid with a single color_tsv argument)")
+    ap.add_argument("--slave-overlap", action="store_true",
+                    help="check post-SYNC Cubed sphere colors against the geometric owner")
     ap.add_argument("--owner", action="store_true",
                     help="the input is the ownership-marker field (interface.ccl `owner`, "
                          "value = 1 + patch), not the two-digit color field. Use this for any "
@@ -652,6 +666,9 @@ def main():
     # data, or every corner-shell ghost is misjudged.
     spherical = (patch_system == "llama")
 
+    if args.slave_overlap and (args.owner or args.pre_sync or spherical):
+        ap.error("--slave-overlap requires post-SYNC Cubed sphere colors")
+
     report = Report()
     for color_path in args.color_tsv:
         coords_path = Path(args.coords) if args.coords else guess_coords_path(color_path)
@@ -664,9 +681,12 @@ def main():
                                spherical=spherical)
         else:
             process_file(color_path, coords_path, r0, r1, angular_cells, radial_cells, report,
-                         pre_sync=args.pre_sync, patch_overlap=patch_overlap, spherical=spherical)
+                         pre_sync=args.pre_sync, patch_overlap=patch_overlap, spherical=spherical,
+                         slave_overlap=args.slave_overlap)
 
     print(report.summary())
+    if args.slave_overlap:
+        print(f"Slaved rows checked: {report.slaved}")
     print()
 
     # Vacuous-pass guard (coloring_2 finding 2). The any_critical verdict below

@@ -93,12 +93,8 @@
 #     30 % of its rows still passes. That is why this runner pins the
 #     checked-row COUNT per cell (the `rows=` column) instead of trusting the
 #     guard.
-#   * It has no --slave-overlap mode. With slave_overlap = yes a slaved
-#     interior cell legitimately holds another patch's marker, which its
-#     own-interior test flags by construction -- so the slave-on colour cells
-#     EXPECT exit 1, and their gate is the flagged-cell count, not the exit
-#     code. The set-level differential against the pre-fix column lives in
-#     evidence/fix/c1/, not here.
+#   * --slave-overlap checks the geometric owner of each slaved copy.
+#     Either valid donor category is possible at order zero.
 #   * --owner mode (the Llama cells): the owner marker is 1 + patch on every
 #     valid cell, so an order-4 interpatch SYNC returns a face ghost its donor's
 #     exact integer. The teeth are the single-donor face ghosts (<=1 axis out of
@@ -184,13 +180,11 @@ shopt -s nullglob
 #  selects a subset of it, and an array of that name would shadow it.)
 #
 # expect := <checker exit code>[:<KIND>=<count>[,<KIND>=<count>...]][:rows=<n>]
+#   slaved= counts all non-owned interior rows, including inter-box copies.
 #   KIND is matched against the checker's own "=== KIND (N) ===" headings.
 #   Every count here is a RECORDED MEASUREMENT with a source, not a derivation:
-#     colour rows= / OWN-*-MISMATCH   : measured 2026-08-25 at CarpetX 4e50b591,
-#                                       CapyrX 58e2060, evidence/fix/c1/. The
-#                                       1-rank slave-on numbers are unchanged
-#                                       from B10 and the 2086 / 2728 slaved sets
-#                                       are the ones [P6] measured
+#     colour rows=                    : measured 2026-08-25, evidence/fix/c1/
+#     slaved=                         : geometric owners, 2026-12-21, job 1792
 #     nan LEAK-CROSS-PATCH            : mp_noise.md Part C, re-measured at every
 #                                       Phase-B commit
 #     smooth cross-patch cell count   : mp_noise.md's per-field table (Part B) --
@@ -202,10 +196,10 @@ MATRIX=(
   "color|color|color|no|1|0:rows=23491"
   "color_ghost|color|color_ghost|no|1|0:rows=75816"
   "color_ghost_overlap|color|color_ghost_overlap|no|1|0:rows=161875"
-  # ---- colour, 1 rank, slave on: exit 1 BY CONSTRUCTION (see the header) ----
-  "color_slave|color|color|yes|1|1:OWN-INTERIOR-MISMATCH=2086:rows=23491"
-  "color_ghost_slave|color|color_ghost|yes|1|1:OWN-INTERIOR-MISMATCH=2728:rows=75816"
-  "color_ghost_overlap_slave|color|color_ghost_overlap|yes|1|1:OWN-INTERIOR-MISMATCH=8006,OWN-OVERLAP-MISMATCH=39736:rows=161875"
+  # ---- colour, 1 rank, slave on: check each copy against its owner ----
+  "color_slave|color|color|yes|1|0:rows=23491:slaved=2086"
+  "color_ghost_slave|color|color_ghost|yes|1|0:rows=75816:slaved=6136"
+  "color_ghost_overlap_slave|color|color_ghost_overlap|yes|1|0:rows=161875:slaved=47742"
   # ---- colour, 2 ranks: chopped layout, so the Alltoallv abort cannot fire --
   # These counts are NOT the 1-rank ones and must not be copied from them: the
   # chopped layout gives each patch more boxes, a cell appears once per box that
@@ -216,9 +210,9 @@ MATRIX=(
   "color_n2|color|color|no|2|0:rows=29406"
   "color_ghost_n2|color|color_ghost|no|2|0:rows=75816"
   "color_ghost_overlap_n2|color|color_ghost_overlap|no|2|0:rows=183750"
-  "color_slave_n2|color|color|yes|2|1:OWN-INTERIOR-MISMATCH=2186:rows=29406"
-  "color_ghost_slave_n2|color|color_ghost|yes|2|1:OWN-INTERIOR-MISMATCH=2728:rows=75816"
-  "color_ghost_overlap_slave_n2|color|color_ghost_overlap|yes|2|1:OWN-INTERIOR-MISMATCH=8202,OWN-OVERLAP-MISMATCH=40800:rows=183750"
+  "color_slave_n2|color|color|yes|2|0:rows=29406:slaved=2586"
+  "color_ghost_slave_n2|color|color_ghost|yes|2|0:rows=75816:slaved=6136"
+  "color_ghost_overlap_slave_n2|color|color_ghost_overlap|yes|2|0:rows=183750:slaved=54042"
   # ---- Llama ownership, 1 rank: the owner marker (not the two-digit colour) --
   # The Llama Check_Parameters guard forbids interpolation_order 0, at which the
   # colour markers blend to a non-integer; the owner field (1 + patch, constant
@@ -719,7 +713,11 @@ expect_check() {
     local IFS=','
     for kv in $field; do
       k=${kv%%=*}; want=${kv#*=}
-      if [[ "$k" == rows ]]; then got=$(rows_of "$log"); else got=$(count_kind "$log" "$k"); fi
+      case "$k" in
+        rows) got=$(rows_of "$log") ;;
+        slaved) got=$(awk '/^Slaved rows checked:/ {print $NF}' "$log") ;;
+        *) got=$(count_kind "$log" "$k") ;;
+      esac
       [[ "$got" == "$want" ]] || detail="$detail${detail:+; }$k=$got != recorded $want"
     done
   done
@@ -879,7 +877,10 @@ for cell in "${MATRIX[@]}"; do
 
   clog="$LOG_DIR/$id.check.log"
   case "$kind" in
-    color) python3 "$CHECK_COLOR" --max-examples 20 "${tsvs[@]}" >"$clog" 2>&1 ;;
+    color)
+      color_args=()
+      if [[ "$slave" == yes ]]; then color_args+=(--slave-overlap); fi
+      python3 "$CHECK_COLOR" "${color_args[@]}" --max-examples 20 "${tsvs[@]}" >"$clog" 2>&1 ;;
     owner) python3 "$CHECK_COLOR" --owner --max-examples 20 "${tsvs[@]}" >"$clog" 2>&1 ;;
     nan)   python3 "$CHECK_NAN"   --max-examples 20 "${tsvs[@]}" >"$clog" 2>&1 ;;
     amr)   python3 "$CHECK_AMR"   --max-examples 20 "${tsvs[@]}" >"$clog" 2>&1 ;;

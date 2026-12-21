@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <optional>
 #include <sstream>
@@ -1068,8 +1069,15 @@ MultiPatch1_Interpolate(const CCTK_POINTER_TO_CONST cctkGH_,
 
     // Build InterpolationSetup (expensive — skipped when epoch is unchanged)
     const std::size_t npoints_cache = g_interp_cache.coords[0].size();
-    for (auto &r : g_interp_cache.results)
+    if (npoints_cache > std::numeric_limits<CCTK_INT>::max() ||
+        npoints_cache > std::numeric_limits<int>::max()) {
+      CCTK_VERROR("Too many interpatch interpolation points (%zu) for the "
+                  "CarpetX query indices",
+                  npoints_cache);
+    }
+    for (auto &r : g_interp_cache.results) {
       r.resize(npoints_cache);
+    }
     // C-AMR2 (CarpetX `src/interpolate.cxx`): these query points are the
     // interpatch ghost points of a patch boundary -- and, when
     // `slave_overlap` is on, the non-owned interior overlap cells that are
